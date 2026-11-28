@@ -1,0 +1,432 @@
+import Foundation
+
+enum AppConfig {
+    static let bundleIdentifier = Bundle.main.bundleIdentifier ?? "org.xcodelegacypatcher.app"
+    static let appVersion = (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "0.1.0"
+    static let buildNumber = (Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String) ?? "1"
+    static let githubRepository = (Bundle.main.object(forInfoDictionaryKey: "XLPGitHubRepository") as? String) ?? ""
+
+    static var issuesURL: URL? {
+        guard !githubRepository.isEmpty else { return nil }
+        return URL(string: "https://github.com/\(githubRepository)/issues/new?template=bug_report.yml")
+    }
+
+    static var latestReleaseAPIURL: URL? {
+        guard !githubRepository.isEmpty else { return nil }
+        return URL(string: "https://api.github.com/repos/\(githubRepository)/releases/latest")
+    }
+
+    static var remoteCompatibilityURL: URL? {
+        guard !githubRepository.isEmpty else { return nil }
+        return URL(string: "https://raw.githubusercontent.com/\(githubRepository)/main/app/XcodeLegacyPatcher/Resources/compatibility.json")
+    }
+
+    static var cachesDirectory: URL {
+        let base = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
+            ?? URL(fileURLWithPath: NSTemporaryDirectory())
+        return base.appendingPathComponent("XcodeLegacyPatcher", isDirectory: true)
+    }
+
+    static var downloadsDirectory: URL {
+        cachesDirectory.appendingPathComponent("downloads", isDirectory: true)
+    }
+
+    static var logsDirectory: URL {
+        let base = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask).first
+            ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library")
+        return base.appendingPathComponent("Logs/XcodeLegacyPatcher", isDirectory: true)
+    }
+}
+
+struct HostEnvironment: Codable, Sendable, Equatable {
+    let model: String
+    let architecture: String
+    let osVersion: String
+    let osBuild: String
+    let sipStatus: String
+    let availableDiskBytes: Int64
+    let activeDeveloperDir: String
+    let metalToolchainInstalled: Bool
+    let metalToolchainBuild: String?
+
+    var availableDiskGB: Double {
+        Double(availableDiskBytes) / 1_073_741_824.0
+    }
+}
+
+struct XLPManifest: Codable, Sendable, Equatable {
+    struct PlatformRecord: Codable, Sendable, Equatable {
+        let name: String
+        let sdkVersion: String
+        let productBuild: String
+        let tbdScanned: Int
+        let tbdPatched: Int
+        let tbdEntriesRemoved: Int
+        let macroAdapterInstalled: Bool
+
+        enum CodingKeys: String, CodingKey {
+            case name
+            case sdkVersion = "sdk_version"
+            case productBuild = "product_build"
+            case tbdScanned = "tbd_scanned"
+            case tbdPatched = "tbd_patched"
+            case tbdEntriesRemoved = "tbd_entries_removed"
+            case macroAdapterInstalled = "macro_adapter_installed"
+        }
+    }
+
+    let mode: String
+    let hostArch: String?
+    let baseXcode: String?
+    let baseVersion: String?
+    let targetXcode: String?
+    let targetVersion: String?
+    let targetBuild: String?
+    let swiftVersion: String?
+    let spoofDtXcode: [String]?
+    let platforms: [PlatformRecord]?
+
+    enum CodingKeys: String, CodingKey {
+        case mode
+        case hostArch = "host_arch"
+        case baseXcode = "base_xcode"
+        case baseVersion = "base_version"
+        case targetXcode = "target_xcode"
+        case targetVersion = "target_version"
+        case targetBuild = "target_build"
+        case swiftVersion = "swift_version"
+        case spoofDtXcode = "spoof_dt_xcode"
+        case platforms
+    }
+}
+
+struct DetectedXcode: Identifiable, Codable, Sendable, Equatable, Hashable {
+    var id: String { path.path }
+    let path: URL
+    let name: String
+    let version: String
+    let build: String
+    let iosSDKVersion: String?
+    let architectures: [String]
+    let isActiveSelect: Bool
+    let manifest: XLPManifest?
+
+    var isPatched: Bool { manifest != nil }
+
+    func supports(architecture: String) -> Bool {
+        architectures.contains(architecture)
+    }
+
+    var displaySummary: String {
+        if let manifest, let targetVersion = manifest.targetVersion {
+            return "\(name) — Xcode \(version) + SDK \(targetVersion)"
+        }
+        return "\(name) — Xcode \(version) (\(build))"
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(path.path)
+    }
+}
+
+struct XcodeRelease: Identifiable, Codable, Sendable, Equatable, Hashable {
+    struct VersionInfo: Codable, Sendable, Equatable, Hashable {
+        struct ReleaseKind: Codable, Sendable, Equatable, Hashable {
+            let release: Bool?
+            let beta: Int?
+            let rc: Int?
+            let gm: Bool?
+            let gmSeed: Int?
+
+            var isPrerelease: Bool {
+                if release == true || gm == true { return false }
+                return beta != nil || rc != nil || gmSeed != nil
+            }
+
+            var label: String {
+                if let beta { return "Beta \(beta)" }
+                if let rc { return "RC \(rc)" }
+                if let gmSeed { return "GM Seed \(gmSeed)" }
+                if gm == true { return "GM" }
+                return "Release"
+            }
+        }
+
+        let number: String?
+        let build: String?
+        let release: ReleaseKind?
+    }
+
+    struct DateInfo: Codable, Sendable, Equatable, Hashable {
+        let year: Int?
+        let month: Int?
+        let day: Int?
+    }
+
+    struct SDKEntry: Codable, Sendable, Equatable, Hashable {
+        let number: String?
+        let build: String?
+    }
+
+    struct SDKs: Codable, Sendable, Equatable, Hashable {
+        let iOS: [SDKEntry]?
+        let macOS: [SDKEntry]?
+        let tvOS: [SDKEntry]?
+        let watchOS: [SDKEntry]?
+        let visionOS: [SDKEntry]?
+    }
+
+    struct Compilers: Codable, Sendable, Equatable, Hashable {
+        let swift: [SDKEntry]?
+        let clang: [SDKEntry]?
+    }
+
+    struct Links: Codable, Sendable, Equatable, Hashable {
+        struct DownloadLink: Codable, Sendable, Equatable, Hashable {
+            let url: String?
+            let architectures: [String]?
+        }
+
+        struct NotesLink: Codable, Sendable, Equatable, Hashable {
+            let url: String?
+        }
+
+        let download: DownloadLink?
+        let notes: NotesLink?
+    }
+
+    let name: String
+    let version: VersionInfo
+    let date: DateInfo?
+    let requires: String?
+    let sdks: SDKs?
+    let compilers: Compilers?
+    let links: Links?
+
+    var id: String {
+        "\(versionNumber)-\(buildNumber)-\(version.release?.label ?? "rel")"
+    }
+
+    var versionNumber: String { version.number ?? "Unknown" }
+    var buildNumber: String { version.build ?? "" }
+    var isPrerelease: Bool { version.release?.isPrerelease ?? false }
+    var iosSDKNumber: String? { sdks?.iOS?.first?.number }
+    var swiftCompilerNumber: String? { compilers?.swift?.first?.number }
+    var downloadURL: URL? { links?.download?.url.flatMap(URL.init(string:)) }
+    var notesURL: URL? { links?.notes?.url.flatMap(URL.init(string:)) }
+    var downloadArchitectures: [String] { links?.download?.architectures ?? [] }
+
+    var displayTitle: String {
+        let suffix = isPrerelease ? " \(version.release?.label ?? "")" : ""
+        return "Xcode \(versionNumber)\(suffix)"
+    }
+}
+
+struct SwiftToolchainSpec: Identifiable, Codable, Sendable, Equatable, Hashable {
+    var id: String { swiftVersion }
+    let swiftVersion: String
+    let displayName: String
+    let pkgURL: URL
+    let sha256: String?
+    let sizeBytes: Int64?
+
+    enum CodingKeys: String, CodingKey {
+        case swiftVersion = "swift_version"
+        case displayName = "display_name"
+        case pkgURL = "pkg_url"
+        case sha256
+        case sizeBytes = "size_bytes"
+    }
+}
+
+struct XcodeCompatibilityRule: Codable, Sendable, Equatable {
+    let xcodePrefix: String
+    let recommendedSwift: String
+    let notes: String?
+
+    enum CodingKeys: String, CodingKey {
+        case xcodePrefix = "xcode_prefix"
+        case recommendedSwift = "recommended_swift"
+        case notes
+    }
+}
+
+struct CompatibilityCatalog: Codable, Sendable, Equatable {
+    let schemaVersion: Int
+    let toolchains: [SwiftToolchainSpec]
+    let xcodeRules: [XcodeCompatibilityRule]
+
+    enum CodingKeys: String, CodingKey {
+        case schemaVersion = "schema_version"
+        case toolchains
+        case xcodeRules = "xcode_rules"
+    }
+
+    func matchToolchain(forXcodeVersion version: String, swiftCompilerHint: String?) -> SwiftToolchainSpec? {
+        if let hint = swiftCompilerHint, let exact = toolchains.first(where: { $0.swiftVersion == hint }) {
+            return exact
+        }
+        for rule in xcodeRules where version.hasPrefix(rule.xcodePrefix) {
+            if let matched = toolchains.first(where: { $0.swiftVersion == rule.recommendedSwift }) {
+                return matched
+            }
+        }
+        return toolchains.first
+    }
+}
+
+enum TargetSourceMode: String, CaseIterable, Identifiable, Sendable {
+    case catalog = "Download from Apple"
+    case localFile = "Local .xip or .app"
+
+    var id: String { rawValue }
+}
+
+struct PatchConfiguration: Sendable {
+    var baseXcode: DetectedXcode
+    var sourceMode: TargetSourceMode
+    var selectedRelease: XcodeRelease?
+    var localTargetPath: URL?
+    var selectedSwiftToolchain: SwiftToolchainSpec?
+    var localSwiftPath: URL?
+    var outputPath: URL
+    var spoofXcodeMetadata: Bool = true
+    var setAsDefaultXcodeSelect: Bool = false
+    var skipMetalVerify: Bool = false
+    var overwriteExisting: Bool = true
+}
+
+struct PatchProgressEvent: Codable, Sendable, Equatable {
+    let event: String
+    let phase: String
+    let step: Int?
+    let total: Int?
+    let message: String?
+    let platform: String?
+    let outputXcode: String?
+    let manifestPath: String?
+    let baseVersion: String?
+    let targetVersion: String?
+    let swiftVersion: String?
+
+    enum CodingKeys: String, CodingKey {
+        case event, phase, step, total, message, platform
+        case outputXcode = "output_xcode"
+        case manifestPath = "manifest_path"
+        case baseVersion = "base_version"
+        case targetVersion = "target_version"
+        case swiftVersion = "swift_version"
+    }
+}
+
+struct VerifyCheckItem: Identifiable, Sendable, Equatable {
+    let id: String
+    let ok: Bool
+    let summary: String
+    let hint: String?
+
+    var displayName: String {
+        switch id {
+        case "xcodebuild_showsdks": return "SDK Registration (xcodebuild -showsdks)"
+        case "toolchain_versions": return "Hybrid Swift & Clang Toolchain"
+        case "ios_swift_macros_compile": return "iOS SwiftUI / SwiftData / Macro Compile"
+        case "ios_arm64_link": return "iOS arm64 Linker & Patched TBDs"
+        case "ios_simulator_x86_64_link": return "iOS Simulator x86_64 Link"
+        case "macos_x86_64_compile_link_run": return "macOS x86_64 Compile, Link & Run"
+        case "ios_metal_shader_compile": return "iOS Metal Shader Compile & metallib"
+        default: return id
+        }
+    }
+}
+
+struct VerifyReport: Sendable, Equatable {
+    let xcodePath: URL
+    let allOK: Bool
+    let checks: [VerifyCheckItem]
+    let rawJSON: String
+
+    var missingMetalToolchain: Bool {
+        checks.contains { $0.id == "ios_metal_shader_compile" && !$0.ok && ($0.hint?.contains("MetalToolchain") == true) }
+    }
+}
+
+struct UpdateRelease: Identifiable, Sendable, Equatable {
+    var id: String { tagName }
+    let tagName: String
+    let version: String
+    let releaseNotes: String
+    let htmlURL: URL
+    let dmgAssetURL: URL?
+    let dmgAssetName: String?
+    let checksumAssetURL: URL?
+}
+
+enum ErrorRecoveryAction: Sendable, Equatable {
+    case signInAgain
+    case retry
+    case installMetalToolchain
+    case openLogs
+    case none
+}
+
+struct XLPGUIError: LocalizedError, Identifiable, Sendable, Equatable {
+    let id = UUID()
+    let title: String
+    let message: String
+    let phase: String
+    let technicalDetail: String
+    let recoveryAction: ErrorRecoveryAction
+
+    var errorDescription: String? { "\(title): \(message)" }
+
+    static func appleSessionExpired(detail: String = "") -> XLPGUIError {
+        XLPGUIError(
+            title: "Apple Developer Sign-In Required",
+            message: "Your Apple Developer download session is missing or expired. Sign in again to download this Xcode release directly from Apple.",
+            phase: "download_xcode",
+            technicalDetail: detail,
+            recoveryAction: .signInAgain
+        )
+    }
+
+    static func insufficientDiskSpace(requiredGB: Double, availableGB: Double) -> XLPGUIError {
+        XLPGUIError(
+            title: "Not Enough Free Disk Space",
+            message: String(format: "At least %.1f GB of free space is recommended, but only %.1f GB is available.", requiredGB, availableGB),
+            phase: "preflight",
+            technicalDetail: String(format: "required_gb=%.2f available_gb=%.2f", requiredGB, availableGB),
+            recoveryAction: .none
+        )
+    }
+
+    static func checksumMismatch(file: String, expected: String, actual: String) -> XLPGUIError {
+        XLPGUIError(
+            title: "Download Integrity Check Failed",
+            message: "\(file) did not match its expected SHA-256 checksum and was discarded. Retry the download.",
+            phase: "verify_download",
+            technicalDetail: "expected=\(expected)\nactual=\(actual)",
+            recoveryAction: .retry
+        )
+    }
+
+    static func engineFailure(phase: String, message: String, detail: String) -> XLPGUIError {
+        let action: ErrorRecoveryAction = detail.contains("missing Metal Toolchain") ? .installMetalToolchain : .openLogs
+        return XLPGUIError(
+            title: "Patch Operation Failed",
+            message: message,
+            phase: phase,
+            technicalDetail: detail,
+            recoveryAction: action
+        )
+    }
+
+    static func general(title: String, message: String, phase: String = "app", detail: String = "", recovery: ErrorRecoveryAction = .openLogs) -> XLPGUIError {
+        XLPGUIError(
+            title: title,
+            message: message,
+            phase: phase,
+            technicalDetail: detail,
+            recoveryAction: recovery
+        )
+    }
+}

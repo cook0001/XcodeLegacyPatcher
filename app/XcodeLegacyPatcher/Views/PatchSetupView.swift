@@ -1,0 +1,295 @@
+import AppKit
+import SwiftUI
+import UniformTypeIdentifiers
+
+struct PatchSetupView: View {
+    @Bindable var state: AppState
+    @State private var showAdvanced = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack {
+                Button {
+                    state.route = .home
+                } label: {
+                    Label("Back", systemImage: "chevron.left")
+                }
+                .buttonStyle(.borderless)
+
+                Spacer()
+
+                Text("Configure XcodeLegacyPatch")
+                    .font(.headline)
+
+                Spacer()
+
+                Button {
+                    Task { await state.refreshCatalog(force: true) }
+                } label: {
+                    Image(systemName: "arrow.clockwise")
+                }
+                .buttonStyle(.borderless)
+                .help("Refresh Xcode release catalog")
+                .disabled(state.isLoadingCatalog)
+            }
+
+            Divider()
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    baseXcodeCard
+                    targetXcodeCard
+                    swiftToolchainCard
+                    outputCard
+                    advancedCard
+                }
+                .padding(.trailing, 2)
+            }
+
+            Divider()
+
+            HStack {
+                Text("Stock /Applications/Xcode.app is never modified.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Button("Cancel") {
+                    state.route = .home
+                }
+                .buttonStyle(.bordered)
+
+                Button(primaryStartLabel) {
+                    state.startPatchFlow()
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(!canStart)
+            }
+        }
+        .padding(24)
+        .onChange(of: state.selectedRelease) { _, _ in
+            state.syncMatchedToolchainAndOutputName()
+        }
+        .onChange(of: state.sourceMode) { _, _ in
+            state.syncMatchedToolchainAndOutputName()
+        }
+    }
+
+    private var primaryStartLabel: String {
+        if state.sourceMode == .catalog && !state.isSignedInToApple {
+            return "Sign In to Apple & Patch"
+        }
+        return "Start XcodeLegacyPatch"
+    }
+
+    private var canStart: Bool {
+        guard state.selectedBaseXcode != nil else { return false }
+        if state.sourceMode == .catalog {
+            return state.selectedRelease != nil
+        }
+        return state.localTargetURL != nil
+    }
+
+    private var baseXcodeCard: some View {
+        sectionCard(title: "Installed Base Xcode") {
+            Picker("Base Xcode", selection: $state.selectedBaseXcode) {
+                ForEach(state.installedXcodes) { xcode in
+                    Text(xcode.displaySummary).tag(Optional(xcode))
+                }
+            }
+            .labelsHidden()
+        }
+    }
+
+    private var targetXcodeCard: some View {
+        sectionCard(title: "Target Xcode & SDKs") {
+            VStack(alignment: .leading, spacing: 10) {
+                Picker("Source", selection: $state.sourceMode) {
+                    ForEach(TargetSourceMode.allCases) { mode in
+                        Text(mode.rawValue).tag(mode)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+
+                if state.sourceMode == .catalog {
+                    if state.isLoadingCatalog && state.xcodeReleases.isEmpty {
+                        HStack(spacing: 8) {
+                            ProgressView().controlSize(.small)
+                            Text("Loading Xcode releases from xcodereleases.com...")
+                                .font(.callout)
+                                .foregroundStyle(.secondary)
+                        }
+                    } else if state.filteredReleases.isEmpty {
+                        Text("Catalog unavailable. Refresh or switch to Local .xip or .app.")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        Picker("Target Version", selection: $state.selectedRelease) {
+                            ForEach(state.filteredReleases) { release in
+                                Text(releaseLabel(release)).tag(Optional(release))
+                            }
+                        }
+                        .labelsHidden()
+                    }
+
+                    HStack {
+                        Toggle("Show betas and RCs", isOn: $state.showBetaReleases)
+                            .font(.callout)
+                        Spacer()
+                        if state.isSignedInToApple {
+                            Label("Apple Developer signed in", systemImage: "checkmark.circle.fill")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            Button("Sign Out") {
+                                Task {
+                                    await AppleAuthService.shared.signOut()
+                                    state.isSignedInToApple = false
+                                }
+                            }
+                            .buttonStyle(.link)
+                            .font(.caption)
+                        } else {
+                            Button("Sign In with Apple ID...") {
+                                state.showAppleSignInSheet = true
+                            }
+                            .buttonStyle(.link)
+                            .font(.callout)
+                        }
+                    }
+                } else {
+                    HStack {
+                        Text(state.localTargetURL?.path ?? "No file selected")
+                            .font(.callout)
+                            .foregroundStyle(state.localTargetURL == nil ? .secondary : .primary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                        Spacer()
+                        Button("Choose .xip or .app...") {
+                            pickLocalTargetXcode()
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                    }
+                }
+            }
+        }
+    }
+
+    private var swiftToolchainCard: some View {
+        sectionCard(title: "Swift Compiler Toolchain (swift.org)") {
+            VStack(alignment: .leading, spacing: 8) {
+                if let localSwift = state.localSwiftURL {
+                    HStack {
+                        Text("Local: \(localSwift.lastPathComponent)")
+                            .font(.callout)
+                        Spacer()
+                        Button("Use Auto Download") {
+                            state.localSwiftURL = nil
+                            state.syncMatchedToolchainAndOutputName()
+                        }
+                        .buttonStyle(.link)
+                        .font(.callout)
+                    }
+                } else {
+                    HStack {
+                        Picker("Swift Toolchain", selection: $state.selectedSwiftToolchain) {
+                            ForEach(state.compatibility.toolchains) { tc in
+                                Text(tc.displayName).tag(Optional(tc))
+                            }
+                        }
+                        .labelsHidden()
+
+                        Button("Local .pkg...") {
+                            pickLocalSwiftToolchain()
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                    }
+                    Text("Downloaded publicly from download.swift.org (no login required) with SHA-256 verification.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
+    private var outputCard: some View {
+        sectionCard(title: "Patched Output Bundle") {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 6) {
+                    Text("/Applications/")
+                        .font(.callout.monospaced())
+                        .foregroundStyle(.secondary)
+                    TextField("Xcode-27.2-Legacy.app", text: $state.outputName)
+                        .textFieldStyle(.roundedBorder)
+                }
+                Text("Cloned side-by-side via APFS copy-on-write; replaces any existing bundle with this same name.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private var advancedCard: some View {
+        DisclosureGroup("Advanced Options", isExpanded: $showAdvanced) {
+            VStack(alignment: .leading, spacing: 8) {
+                Toggle("Stamp target DTXcode / DTXcodeBuild metadata for App Store archives", isOn: $state.spoofXcodeMetadata)
+                Toggle("Set patched Xcode as default CLI (xcode-select)", isOn: $state.setAsDefaultXcodeSelect)
+                Toggle("Skip Metal shader verification check", isOn: $state.skipMetalVerify)
+            }
+            .font(.callout)
+            .padding(.top, 6)
+        }
+        .padding(12)
+        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color(nsColor: .separatorColor), lineWidth: 1))
+    }
+
+    private func sectionCard<Content: View>(title: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title)
+                .font(.subheadline.weight(.semibold))
+            content()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color(nsColor: .separatorColor), lineWidth: 1))
+    }
+
+    private func releaseLabel(_ release: XcodeRelease) -> String {
+        var parts = [release.displayTitle]
+        if !release.buildNumber.isEmpty { parts.append("(\(release.buildNumber))") }
+        if let ios = release.iosSDKNumber { parts.append("· iOS \(ios) SDK") }
+        if let sw = release.swiftCompilerNumber { parts.append("· Swift \(sw)") }
+        return parts.joined(separator: " ")
+    }
+
+    private func pickLocalTargetXcode() {
+        let panel = NSOpenPanel()
+        panel.title = "Select Target Xcode .xip or .app"
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        var types: [UTType] = [.applicationBundle]
+        if let xipType = UTType(filenameExtension: "xip") {
+            types.append(xipType)
+        }
+        panel.allowedContentTypes = types
+        if panel.runModal() == .OK, let url = panel.url {
+            state.localTargetURL = url
+            state.syncMatchedToolchainAndOutputName()
+        }
+    }
+
+    private func pickLocalSwiftToolchain() {
+        let panel = NSOpenPanel()
+        panel.title = "Select Swift Toolchain .pkg or .xctoolchain"
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = false
+        if panel.runModal() == .OK, let url = panel.url {
+            state.localSwiftURL = url
+        }
+    }
+}

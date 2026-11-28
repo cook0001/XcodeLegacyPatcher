@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "toolchains": [
+    {
+      "swift_version": "6.4.2",
+      "display_name": "Swift 6.4.2 Release (Universal)",
+      "pkg_url": "https://download.swift.org/swift-6.4.2-release/xcode/swift-6.4.2-RELEASE/swift-6.4.2-RELEASE-osx.pkg",
+      "sha256": "0a7d8489900d21dbf5f0187cb570e646a4c0226d0ddef2cbde8c7f54dfe79736",
+      "size_bytes": 1591283484
+    },
+    {
+      "swift_version": "6.4.3",
+      "display_name": "Swift 6.4.3 Release (Universal)",
+      "pkg_url": "https://download.swift.org/swift-6.4.3-release/xcode/swift-6.4.3-RELEASE/swift-6.4.3-RELEASE-osx.pkg",
+      "sha256": null,
+      "size_bytes": null
+    },
+    {
+      "swift_version": "6.4.1",
+      "display_name": "Swift 6.4.1 Release (Universal)",
+      "pkg_url": "https://download.swift.org/swift-6.4.1-release/xcode/swift-6.4.1-RELEASE/swift-6.4.1-RELEASE-osx.pkg",
+      "sha256": null,
+      "size_bytes": null
+    }
+  ],
+  "xcode_rules": [
+    {
+      "xcode_prefix": "27.2",
+      "recommended_swift": "6.4.2",
+      "notes": "Verified on Xcode 26.5/26.6 host base with Xcode 27.2 SDKs and Swift 6.4.2."
+    },
+    {
+      "xcode_prefix": "27.3",
+      "recommended_swift": "6.4.3",
+      "notes": "Matches Xcode 27.3 SDK interfaces; fallback to 6.4.2 if needed."
+    },
+    {
+      "xcode_prefix": "27.",
+      "recommended_swift": "6.4.2",
+      "notes": "Default Swift 6.4.x universal compiler pairing for Xcode 27.x SDKs."
+    }
+  ]
+}

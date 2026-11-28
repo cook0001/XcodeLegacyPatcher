@@ -10,6 +10,7 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
 
+from xlp.cli import main as cli_main
 from xlp.util import REPO_ROOT, XLPError, resolve_xcode_source
 from xlp.verify import verify_patched_xcode
 
@@ -148,6 +149,43 @@ class TestVerifyMetalAndLauncher(unittest.TestCase):
             )
             self.assertEqual(proc.returncode, 0, proc.stderr)
             self.assertIn("xlp 0.1.0", proc.stdout)
+
+    def test_patch_progress_json_emits_structured_error_and_writes_log_file(self) -> None:
+        import json
+        from contextlib import redirect_stderr
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            log_path = root / "logs/session.log"
+            err_buf = io.StringIO()
+            with redirect_stderr(err_buf):
+                rc = cli_main(
+                    [
+                        "patch",
+                        "--base-xcode",
+                        str(root / "MissingBase.app"),
+                        "--target-xcode",
+                        str(root / "MissingTarget.app"),
+                        "--swift-toolchain",
+                        str(root / "MissingSwift"),
+                        "--output",
+                        str(root / "Out.app"),
+                        "--progress-json",
+                        "--log-file",
+                        str(log_path),
+                    ]
+                )
+            self.assertEqual(rc, 2)
+            lines = [ln for ln in err_buf.getvalue().splitlines() if ln.strip()]
+            self.assertEqual(len(lines), 1)
+            event = json.loads(lines[0])
+            self.assertEqual(event["event"], "error")
+            self.assertEqual(event["phase"], "validate")
+            self.assertIn("Invalid base Xcode bundle", event["message"])
+            self.assertTrue(log_path.exists())
+            log_text = log_path.read_text(encoding="utf-8")
+            self.assertIn("[ERROR]", log_text)
+            self.assertIn("Invalid base Xcode bundle", log_text)
 
 
 if __name__ == "__main__":

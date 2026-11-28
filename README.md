@@ -81,12 +81,29 @@ xlp host-patch \
   --disable-intelligence-plugins
 ```
 
+## macOS GUI (`XcodeLegacyPatcher.app`)
+
+`app/XcodeLegacyPatcher.xcodeproj` provides a universal (`x86_64` + `arm64`, macOS 14.0+) SwiftUI desktop app that embeds the `xlp` engine and runs it with your base Xcode's bundled `python3`:
+
+- Detects your Mac hardware, macOS version, Metal Toolchain status, and installed/patched Xcode bundles.
+- Primary **XcodeLegacyPatch** flow: sign in with Apple Developer (`WKWebView` with Passkeys/2FA; session cookie stored in macOS Keychain) to download target Xcode versions directly from the `xcodereleases.com` catalog or pick a local `.xip`/`.app`, auto-downloads and SHA-256 verifies the matching `swift.org` toolchain, patches side-by-side in `/Applications`, and runs the 7-check live verifier.
+- **Tools** sheet for same-architecture Host OS Gate Patching and safe Device Support DDI staging.
+- **Error logging & diagnostics**: rolling session logs in `~/Library/Logs/XcodeLegacyPatcher/` with secret/username redaction, actionable error recovery actions, and one-click `.zip`/Markdown diagnostic report export.
+- **Optional updater**: checks GitHub Releases (`cook0001/XcodeLegacyPatcher`) without forcing updates (`Later` / `Skip This Version`), verifying `SHA256SUMS.txt` and `codesign --verify --deep --strict` before replacing and relaunching.
+
+Build a local universal Release `.dmg` (and `dist/SHA256SUMS.txt`):
+
+```bash
+./scripts/build_dmg.sh
+```
+
 ## Development
 
-Run the test suite with warnings as errors:
+Run the Python test suite (with warnings as errors) and macOS XCTests:
 
 ```bash
 python3 -W error -m unittest discover -s tests -v
+xcodebuild test -project app/XcodeLegacyPatcher.xcodeproj -scheme XcodeLegacyPatcher -destination 'platform=macOS'
 ```
 
 ## Known architectural limits

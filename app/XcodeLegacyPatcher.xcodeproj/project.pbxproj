@@ -1,0 +1,463 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		553357C5CE65A4BD4223C4F5 /* XcodeLegacyPatcherApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = F218EBCA3A1C3BBBCC0E5BCD /* XcodeLegacyPatcherApp.swift */; };
+		C7F0E030AA4E7B8CEAF029F4 /* AppModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4702319D8B96FDC4E16ED7F8 /* AppModels.swift */; };
+		2BAB67B56881764E06A3F4F3 /* AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39E929A40D57920F430B437E /* AppState.swift */; };
+		CBA034281D8173A70BF57BCC /* DiagnosticLogger.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7391EBC0DF03B0E335DEEA92 /* DiagnosticLogger.swift */; };
+		5A272B764CC463858A0F41D2 /* DiagnosticReportService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8FA0B19D0233A4E5643DD29D /* DiagnosticReportService.swift */; };
+		2F350B687D93CE2302B33B77 /* XcodeDiscoveryService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6CF38DDB68590CF10A566144 /* XcodeDiscoveryService.swift */; };
+		FBD377115D23F09648854DA5 /* CatalogService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9C67C5FD1C82DB097146EC1 /* CatalogService.swift */; };
+		F26E13EC5D597350C8AA6E7B /* AppleAuthService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8AD71AE7F15ED834C5EB7FA /* AppleAuthService.swift */; };
+		90E6F74CE23390E7C58D06F8 /* DownloadManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87D053EE6CE759FF579C8861 /* DownloadManager.swift */; };
+		FB9366EDF7D3F6C0C35ACC5E /* XLPRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = F91F56CC32F8E26A47264522 /* XLPRunner.swift */; };
+		B5D99A949D3DD39BE116B6AC /* UpdateService.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB6312006987F66685EA76CB /* UpdateService.swift */; };
+		D1EAE70223472B4671C04917 /* PrivilegeHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D925C329A7E54C45D496D98 /* PrivilegeHelper.swift */; };
+		C647D26B69697949A47B18E0 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9E38F3FB8F4B2B096C4E27C /* HomeView.swift */; };
+		8DF3F9851E45DD14E9DCFF7B /* PatchSetupView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26E9D2BE93745F67805DF2D3 /* PatchSetupView.swift */; };
+		343B1451A84CF4A12F2E8CC7 /* PatchProgressView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CCA4AF278F4BCB202F8868C /* PatchProgressView.swift */; };
+		678842474B6647DBDC261CA9 /* PatchResultView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F03973F81ED1A94C8FD21F75 /* PatchResultView.swift */; };
+		2B5C9FED7B1A09C5E4DD9E24 /* ErrorReportSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F427103544330E07AA5947E /* ErrorReportSheet.swift */; };
+		7E7B8AAAA9D9CCCECD202860 /* UpdateSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41FEFDD15F20BF1130ACC92F /* UpdateSheet.swift */; };
+		8F2C89D6F3E170F40C587258 /* AppleSignInSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD66313D1FB95FECF184172A /* AppleSignInSheet.swift */; };
+		49F47D638ED484E01232AD75 /* ToolsSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88913FAB09C8CB104B972F24 /* ToolsSheet.swift */; };
+		4943FF9575C48E334C83E6C1 /* XcodeLegacyPatcherTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 828D6F5348D76D6233B514B5 /* XcodeLegacyPatcherTests.swift */; };
+		7F541BB7BBCE1C0E2C548264 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 8B40A3F1CAC9ADB66B78DD5C /* Assets.xcassets */; };
+		24103B7C5ADF4D8703DF3395 /* compatibility.json in Resources */ = {isa = PBXBuildFile; fileRef = 163029C2188E3F207B4E92B6 /* compatibility.json */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		C58508079753CA69913A52E8 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 98F54143AB4E86B28C3AFEE0 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = CCD1BDFE40AA20836710EC01;
+			remoteInfo = XcodeLegacyPatcher;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		F218EBCA3A1C3BBBCC0E5BCD /* XcodeLegacyPatcherApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "XcodeLegacyPatcherApp.swift"; sourceTree = "<group>"; };
+		4702319D8B96FDC4E16ED7F8 /* AppModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppModels.swift"; sourceTree = "<group>"; };
+		39E929A40D57920F430B437E /* AppState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppState.swift"; sourceTree = "<group>"; };
+		7391EBC0DF03B0E335DEEA92 /* DiagnosticLogger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DiagnosticLogger.swift"; sourceTree = "<group>"; };
+		8FA0B19D0233A4E5643DD29D /* DiagnosticReportService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DiagnosticReportService.swift"; sourceTree = "<group>"; };
+		6CF38DDB68590CF10A566144 /* XcodeDiscoveryService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "XcodeDiscoveryService.swift"; sourceTree = "<group>"; };
+		A9C67C5FD1C82DB097146EC1 /* CatalogService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CatalogService.swift"; sourceTree = "<group>"; };
+		B8AD71AE7F15ED834C5EB7FA /* AppleAuthService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppleAuthService.swift"; sourceTree = "<group>"; };
+		87D053EE6CE759FF579C8861 /* DownloadManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DownloadManager.swift"; sourceTree = "<group>"; };
+		F91F56CC32F8E26A47264522 /* XLPRunner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "XLPRunner.swift"; sourceTree = "<group>"; };
+		BB6312006987F66685EA76CB /* UpdateService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "UpdateService.swift"; sourceTree = "<group>"; };
+		3D925C329A7E54C45D496D98 /* PrivilegeHelper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PrivilegeHelper.swift"; sourceTree = "<group>"; };
+		F9E38F3FB8F4B2B096C4E27C /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "HomeView.swift"; sourceTree = "<group>"; };
+		26E9D2BE93745F67805DF2D3 /* PatchSetupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PatchSetupView.swift"; sourceTree = "<group>"; };
+		8CCA4AF278F4BCB202F8868C /* PatchProgressView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PatchProgressView.swift"; sourceTree = "<group>"; };
+		F03973F81ED1A94C8FD21F75 /* PatchResultView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PatchResultView.swift"; sourceTree = "<group>"; };
+		2F427103544330E07AA5947E /* ErrorReportSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ErrorReportSheet.swift"; sourceTree = "<group>"; };
+		41FEFDD15F20BF1130ACC92F /* UpdateSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "UpdateSheet.swift"; sourceTree = "<group>"; };
+		AD66313D1FB95FECF184172A /* AppleSignInSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppleSignInSheet.swift"; sourceTree = "<group>"; };
+		88913FAB09C8CB104B972F24 /* ToolsSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ToolsSheet.swift"; sourceTree = "<group>"; };
+		828D6F5348D76D6233B514B5 /* XcodeLegacyPatcherTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "XcodeLegacyPatcherTests.swift"; sourceTree = "<group>"; };
+		7BFED03D1DF6454A6409F07E /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		8B40A3F1CAC9ADB66B78DD5C /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		163029C2188E3F207B4E92B6 /* compatibility.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = compatibility.json; sourceTree = "<group>"; };
+		5718BA8B2965F0F686C8E55B /* XcodeLegacyPatcher.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = XcodeLegacyPatcher.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		4EF5F27FC2840F4EF5595DEE /* XcodeLegacyPatcherTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = XcodeLegacyPatcherTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		8226845DD06A9803C9F1E0E1 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7B2CD6106D2201C026F030C2 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		6CFC827E67DCAE34C72B9CED = {
+			isa = PBXGroup;
+			children = (
+				1DF401F405384E02A0BF02D3 /* XcodeLegacyPatcher */,
+				12E9DF2F0820E9F612A165AB /* XcodeLegacyPatcherTests */,
+				021F2B7F3E0C61452C987484 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		1DF401F405384E02A0BF02D3 /* XcodeLegacyPatcher */ = {
+			isa = PBXGroup;
+			children = (
+				F218EBCA3A1C3BBBCC0E5BCD /* XcodeLegacyPatcherApp.swift */,
+				9911C8090D10EFAB1ED672C2 /* Models */,
+				D072337BD2CD1B18DAEC184E /* Services */,
+				38DC3EC5BB18656AEB7EC09F /* Views */,
+				D4ED70D4D27623DE041795FF /* Resources */,
+				8B40A3F1CAC9ADB66B78DD5C /* Assets.xcassets */,
+				7BFED03D1DF6454A6409F07E /* Info.plist */,
+			);
+			path = XcodeLegacyPatcher;
+			sourceTree = "<group>";
+		};
+		9911C8090D10EFAB1ED672C2 /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				4702319D8B96FDC4E16ED7F8 /* AppModels.swift */,
+				39E929A40D57920F430B437E /* AppState.swift */,
+			);
+			path = Models;
+			sourceTree = "<group>";
+		};
+		D072337BD2CD1B18DAEC184E /* Services */ = {
+			isa = PBXGroup;
+			children = (
+				7391EBC0DF03B0E335DEEA92 /* DiagnosticLogger.swift */,
+				8FA0B19D0233A4E5643DD29D /* DiagnosticReportService.swift */,
+				6CF38DDB68590CF10A566144 /* XcodeDiscoveryService.swift */,
+				A9C67C5FD1C82DB097146EC1 /* CatalogService.swift */,
+				B8AD71AE7F15ED834C5EB7FA /* AppleAuthService.swift */,
+				87D053EE6CE759FF579C8861 /* DownloadManager.swift */,
+				F91F56CC32F8E26A47264522 /* XLPRunner.swift */,
+				BB6312006987F66685EA76CB /* UpdateService.swift */,
+				3D925C329A7E54C45D496D98 /* PrivilegeHelper.swift */,
+			);
+			path = Services;
+			sourceTree = "<group>";
+		};
+		38DC3EC5BB18656AEB7EC09F /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				F9E38F3FB8F4B2B096C4E27C /* HomeView.swift */,
+				26E9D2BE93745F67805DF2D3 /* PatchSetupView.swift */,
+				8CCA4AF278F4BCB202F8868C /* PatchProgressView.swift */,
+				F03973F81ED1A94C8FD21F75 /* PatchResultView.swift */,
+				2F427103544330E07AA5947E /* ErrorReportSheet.swift */,
+				41FEFDD15F20BF1130ACC92F /* UpdateSheet.swift */,
+				AD66313D1FB95FECF184172A /* AppleSignInSheet.swift */,
+				88913FAB09C8CB104B972F24 /* ToolsSheet.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		D4ED70D4D27623DE041795FF /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				163029C2188E3F207B4E92B6 /* compatibility.json */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		12E9DF2F0820E9F612A165AB /* XcodeLegacyPatcherTests */ = {
+			isa = PBXGroup;
+			children = (
+				828D6F5348D76D6233B514B5 /* XcodeLegacyPatcherTests.swift */,
+			);
+			path = XcodeLegacyPatcherTests;
+			sourceTree = "<group>";
+		};
+		021F2B7F3E0C61452C987484 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				5718BA8B2965F0F686C8E55B /* XcodeLegacyPatcher.app */,
+				4EF5F27FC2840F4EF5595DEE /* XcodeLegacyPatcherTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		CCD1BDFE40AA20836710EC01 /* XcodeLegacyPatcher */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 6D8FB42965893BD12EA629B4 /* Build configuration list for PBXNativeTarget "XcodeLegacyPatcher" */;
+			buildPhases = (
+				DE54E274973760DB10C0103F /* Sources */,
+				8226845DD06A9803C9F1E0E1 /* Frameworks */,
+				3073F9BACE8365BB56700AF3 /* Resources */,
+				3F95591F600A2098030280B2 /* Embed xlp Engine */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = XcodeLegacyPatcher;
+			productName = XcodeLegacyPatcher;
+			productReference = 5718BA8B2965F0F686C8E55B /* XcodeLegacyPatcher.app */;
+			productType = "com.apple.product-type.application";
+		};
+		5D9688571339E638D7EAD326 /* XcodeLegacyPatcherTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E3ABA344610D530E77AA32DF /* Build configuration list for PBXNativeTarget "XcodeLegacyPatcherTests" */;
+			buildPhases = (
+				339DB736C59701D886182828 /* Sources */,
+				7B2CD6106D2201C026F030C2 /* Frameworks */,
+				26AF073B3F162EF0A4719098 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				B420361402EE5A7BC7EC5FC6 /* PBXTargetDependency */,
+			);
+			name = XcodeLegacyPatcherTests;
+			productName = XcodeLegacyPatcherTests;
+			productReference = 4EF5F27FC2840F4EF5595DEE /* XcodeLegacyPatcherTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		98F54143AB4E86B28C3AFEE0 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2660;
+				LastUpgradeCheck = 2660;
+			};
+			buildConfigurationList = B21C1D195CCB6F2828E1C10C /* Build configuration list for PBXProject "XcodeLegacyPatcher" */;
+			compatibilityVersion = "Xcode 15.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 6CFC827E67DCAE34C72B9CED;
+			productRefGroup = 021F2B7F3E0C61452C987484 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				CCD1BDFE40AA20836710EC01 /* XcodeLegacyPatcher */,
+				5D9688571339E638D7EAD326 /* XcodeLegacyPatcherTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		3073F9BACE8365BB56700AF3 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				7F541BB7BBCE1C0E2C548264 /* Assets.xcassets in Resources */,
+				24103B7C5ADF4D8703DF3395 /* compatibility.json in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		26AF073B3F162EF0A4719098 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		3F95591F600A2098030280B2 /* Embed xlp Engine */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Embed xlp Engine";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/bash;
+			shellScript = "set -euo pipefail\nREPO_ROOT=\"${SRCROOT}/..\"\nDEST=\"${BUILT_PRODUCTS_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/xlp\"\nrm -rf \"$DEST\"\nmkdir -p \"$DEST/xlp\" \"$DEST/native\"\nrsync -a --exclude=__pycache__ --exclude=*.pyc \"$REPO_ROOT/xlp/\" \"$DEST/xlp/\"\nrsync -a \"$REPO_ROOT/native/\" \"$DEST/native/\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		DE54E274973760DB10C0103F /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				553357C5CE65A4BD4223C4F5 /* XcodeLegacyPatcherApp.swift in Sources */,
+				C7F0E030AA4E7B8CEAF029F4 /* AppModels.swift in Sources */,
+				2BAB67B56881764E06A3F4F3 /* AppState.swift in Sources */,
+				CBA034281D8173A70BF57BCC /* DiagnosticLogger.swift in Sources */,
+				5A272B764CC463858A0F41D2 /* DiagnosticReportService.swift in Sources */,
+				2F350B687D93CE2302B33B77 /* XcodeDiscoveryService.swift in Sources */,
+				FBD377115D23F09648854DA5 /* CatalogService.swift in Sources */,
+				F26E13EC5D597350C8AA6E7B /* AppleAuthService.swift in Sources */,
+				90E6F74CE23390E7C58D06F8 /* DownloadManager.swift in Sources */,
+				FB9366EDF7D3F6C0C35ACC5E /* XLPRunner.swift in Sources */,
+				B5D99A949D3DD39BE116B6AC /* UpdateService.swift in Sources */,
+				D1EAE70223472B4671C04917 /* PrivilegeHelper.swift in Sources */,
+				C647D26B69697949A47B18E0 /* HomeView.swift in Sources */,
+				8DF3F9851E45DD14E9DCFF7B /* PatchSetupView.swift in Sources */,
+				343B1451A84CF4A12F2E8CC7 /* PatchProgressView.swift in Sources */,
+				678842474B6647DBDC261CA9 /* PatchResultView.swift in Sources */,
+				2B5C9FED7B1A09C5E4DD9E24 /* ErrorReportSheet.swift in Sources */,
+				7E7B8AAAA9D9CCCECD202860 /* UpdateSheet.swift in Sources */,
+				8F2C89D6F3E170F40C587258 /* AppleSignInSheet.swift in Sources */,
+				49F47D638ED484E01232AD75 /* ToolsSheet.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		339DB736C59701D886182828 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4943FF9575C48E334C83E6C1 /* XcodeLegacyPatcherTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		B420361402EE5A7BC7EC5FC6 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = CCD1BDFE40AA20836710EC01 /* XcodeLegacyPatcher */;
+			targetProxy = C58508079753CA69913A52E8 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		5E8ACABCCBE1DB5D311988C9 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		F84FD35CA8548076F2B51EDF /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ARCHS = "arm64 x86_64";
+				CLANG_ENABLE_MODULES = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				ONLY_ACTIVE_ARCH = NO;
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		9303EFBCAFCD82C17933C9EB /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COMBINE_HIDPI_IMAGES = YES;
+				INFOPLIST_FILE = XcodeLegacyPatcher/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = org.xcodelegacypatcher.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Debug;
+		};
+		0F8B4C7FB77C768D3A78A504 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COMBINE_HIDPI_IMAGES = YES;
+				INFOPLIST_FILE = XcodeLegacyPatcher/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = org.xcodelegacypatcher.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Release;
+		};
+		09B6DCF0C6D0455590144B37 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = org.xcodelegacypatcher.appTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/XcodeLegacyPatcher.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/XcodeLegacyPatcher";
+			};
+			name = Debug;
+		};
+		3BBB579A9CE7EF759F02D037 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = org.xcodelegacypatcher.appTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/XcodeLegacyPatcher.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/XcodeLegacyPatcher";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		B21C1D195CCB6F2828E1C10C /* Build configuration list for PBXProject "XcodeLegacyPatcher" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5E8ACABCCBE1DB5D311988C9 /* Debug */,
+				F84FD35CA8548076F2B51EDF /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		6D8FB42965893BD12EA629B4 /* Build configuration list for PBXNativeTarget "XcodeLegacyPatcher" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				9303EFBCAFCD82C17933C9EB /* Debug */,
+				0F8B4C7FB77C768D3A78A504 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		E3ABA344610D530E77AA32DF /* Build configuration list for PBXNativeTarget "XcodeLegacyPatcherTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				09B6DCF0C6D0455590144B37 /* Debug */,
+				3BBB579A9CE7EF759F02D037 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 98F54143AB4E86B28C3AFEE0 /* Project object */;
+}

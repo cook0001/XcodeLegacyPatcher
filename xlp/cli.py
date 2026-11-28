@@ -3,8 +3,12 @@
 from __future__ import annotations
 
 import argparse
+import datetime
+import json
 import sys
+import traceback
 from pathlib import Path
+from typing import Any
 
 from . import __version__
 from .audit import run_audit
@@ -25,8 +29,16 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="version", version=f"xlp {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
 
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument(
+        "--log-file",
+        type=Path,
+        default=None,
+        help="Append timestamped execution and error logs to this file",
+    )
+
     # audit
-    p_audit = sub.add_parser("audit", help="Audit host OS, base Xcode, target Xcode, and Swift toolchain")
+    p_audit = sub.add_parser("audit", parents=[common], help="Audit host OS, base Xcode, target Xcode, and Swift toolchain")
     p_audit.add_argument("--base-xcode", type=Path, default=Path("/Applications/Xcode.app"))
     p_audit.add_argument("--target-xcode", type=Path, default=None, help="Path to target Xcode .app bundle or .xip archive")
     p_audit.add_argument("--swift-toolchain", type=Path, default=None, help="Path to swift.org .xctoolchain dir or .pkg installer")
@@ -35,6 +47,7 @@ def _build_parser() -> argparse.ArgumentParser:
     # patch
     p_patch = sub.add_parser(
         "patch",
+        parents=[common],
         help="Build an APFS CoW-cloned Xcode combining base host binaries + target SDKs + hybrid Swift toolchain",
     )
     p_patch.add_argument("--base-xcode", type=Path, default=Path("/Applications/Xcode.app"))
@@ -63,10 +76,16 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Skip installing the Seatbelt-safe in-process Swift macro plugin adapter",
     )
     p_patch.add_argument("--force", action="store_true", help="Overwrite existing output bundle")
+    p_patch.add_argument(
+        "--progress-json",
+        action="store_true",
+        help="Emit newline-delimited JSON progress and error events on stderr",
+    )
 
     # toolchain
     p_tc = sub.add_parser(
         "toolchain",
+        parents=[common],
         help="Build a standalone compiler-only hybrid .xctoolchain (for ~/Library/Developer/Toolchains)",
     )
     p_tc.add_argument("--base-xcode", type=Path, default=Path("/Applications/Xcode.app"))
@@ -79,6 +98,7 @@ def _build_parser() -> argparse.ArgumentParser:
     # device-support
     p_dev = sub.add_parser(
         "device-support",
+        parents=[common],
         help="Safely stage CandidateDDIs and audit universal MobileDevice.pkg without overwriting x86_64 CoreDevice.framework",
     )
     p_dev.add_argument("--target-xcode", type=Path, required=True, help="Path to target Xcode .app bundle or .xip archive")
@@ -87,6 +107,7 @@ def _build_parser() -> argparse.ArgumentParser:
     # host-patch
     p_host = sub.add_parser(
         "host-patch",
+        parents=[common],
         help="Patch a newer Xcode to launch on an older macOS version (same CPU architecture)",
     )
     p_host.add_argument("--source-xcode", type=Path, required=True, help="Path to source Xcode .app bundle or .xip archive")
@@ -105,7 +126,7 @@ def _build_parser() -> argparse.ArgumentParser:
     p_host.add_argument("--force", action="store_true")
 
     # verify
-    p_ver = sub.add_parser("verify", help="Verify a patched Xcode bundle or audit a built .xcarchive/.app")
+    p_ver = sub.add_parser("verify", parents=[common], help="Verify a patched Xcode bundle or audit a built .xcarchive/.app")
     group = p_ver.add_mutually_exclusive_group(required=True)
     group.add_argument("--xcode", type=Path, help="Patched Xcode.app bundle to test")
     group.add_argument("--archive", type=Path, help="Built .xcarchive or .app bundle to inspect")
@@ -116,9 +137,20 @@ def _build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _append_log(log_file: Path | None, level: str, message: str) -> None:
+    if log_file is None:
+        return
+    log_file.parent.mkdir(parents=True, exist_ok=True)
+    ts = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    with log_file.open("a", encoding="utf-8") as fh:
+        fh.write(f"[{ts}] [{level}] {message}\n")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = _build_parser()
     args = parser.parse_args(argv)
+    log_file: Path | None = getattr(args, "log_file", None)
+    _append_log(log_file, "INFO", f"Starting xlp {__version__} command={args.command}")
 
     try:
         if args.command == "audit":
@@ -128,9 +160,17 @@ def main(argv: list[str] | None = None) -> int:
                 swift_toolchain=args.swift_toolchain,
                 as_json=args.as_json,
             )
+            _append_log(log_file, "INFO", "audit completed")
             return 0
 
         if args.command == "patch":
+            def _on_progress(event: dict[str, Any]) -> None:
+                _append_log(log_file, "INFO", json.dumps(event))
+                if args.progress_json:
+                    print(json.dumps(event), file=sys.stderr, flush=True)
+                elif event.get("event") == "progress" and "message" in event:
+                    print(f"[xlp] {event['message']}", file=sys.stderr, flush=True)
+
             summary = build_patched_xcode(
                 base_xcode=args.base_xcode,
                 target_xcode=args.target_xcode,
@@ -140,6 +180,7 @@ def main(argv: list[str] | None = None) -> int:
                 spoof_xcode_metadata=args.spoof_xcode_metadata,
                 install_macro_adapter=not args.no_macro_adapter,
                 force=args.force,
+                progress_callback=_on_progress if (args.progress_json or log_file is not None) else None,
             )
             print(
                 f"Built patched Xcode at {summary.output_xcode}\n"
@@ -158,6 +199,7 @@ def main(argv: list[str] | None = None) -> int:
             if summary.spoof_dt_xcode:
                 print(f"  Platform AdditionalInfo DTXcode={summary.spoof_dt_xcode[0]} DTXcodeBuild={summary.spoof_dt_xcode[1]}")
             print(f"  Manifest:  {summary.manifest_path}")
+            _append_log(log_file, "INFO", f"patch completed: {summary.output_xcode}")
             return 0
 
         if args.command == "toolchain":
@@ -185,6 +227,7 @@ def main(argv: list[str] | None = None) -> int:
                 f"  Swift:      {res.swift_version}\n"
                 f"  Bins:       {res.bins_overlaid} overlaid, {res.target_dirs_synced} target lib dirs synced"
             )
+            _append_log(log_file, "INFO", f"toolchain completed: {res.output_dir}")
             return 0
 
         if args.command == "device-support":
@@ -193,6 +236,7 @@ def main(argv: list[str] | None = None) -> int:
                 stage_dir=args.stage_dir,
             )
             print(format_install_instructions(plan))
+            _append_log(log_file, "INFO", f"device-support completed: {plan.staged_dir}")
             return 0
 
         if args.command == "host-patch":
@@ -214,6 +258,7 @@ def main(argv: list[str] | None = None) -> int:
                 print("  WARNING: missing required PrivateFrameworks on this host:")
                 for item in res.missing_required_private_frameworks:
                     print(f"    - {item['binary']} -> {item['framework']}")
+            _append_log(log_file, "INFO", f"host-patch completed: {res.output_xcode}")
             return 0
 
         if args.command == "verify":
@@ -224,13 +269,33 @@ def main(argv: list[str] | None = None) -> int:
                     check_metal=not args.skip_metal,
                     as_json=args.as_json,
                 )
+                _append_log(log_file, "INFO", f"verify xcode all_ok={res['all_ok']}")
                 return 0 if res["all_ok"] else 1
             audit_archive(args.archive, as_json=args.as_json)
+            _append_log(log_file, "INFO", f"verify archive completed: {args.archive}")
             return 0
 
     except XLPError as exc:
-        print(f"error: {exc}", file=sys.stderr)
+        _append_log(log_file, "ERROR", str(exc))
+        if getattr(args, "progress_json", False):
+            # build_patched_xcode emits its own error event; cover CLI errors outside patch too.
+            if args.command != "patch":
+                print(json.dumps({"event": "error", "phase": args.command, "message": str(exc)}), file=sys.stderr, flush=True)
+        else:
+            print(f"error: {exc}", file=sys.stderr)
         return 2
+    except Exception as exc:
+        tb = traceback.format_exc()
+        _append_log(log_file, "CRITICAL", f"{exc}\n{tb}")
+        if getattr(args, "progress_json", False):
+            print(
+                json.dumps({"event": "error", "phase": args.command, "message": f"Unexpected error: {exc}"}),
+                file=sys.stderr,
+                flush=True,
+            )
+        else:
+            print(f"error: unexpected failure: {exc}", file=sys.stderr)
+        return 3
 
     return 0
 
