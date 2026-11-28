@@ -1,0 +1,36 @@
+name: Bug report
+description: Report a patching, linking, verification, or device deployment issue
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Describe the error and the exact command or action you ran.
+    validations:
+      required: true
+
+  - type: input
+    id: host
+    attributes:
+      label: Mac model, CPU architecture, and macOS version
+      placeholder: "e.g. MacPro6,1 (x86_64), macOS 26.7.3 (25G342)"
+    validations:
+      required: true
+
+  - type: input
+    id: xcodes
+    attributes:
+      label: Base Xcode, target Xcode, and Swift toolchain versions
+      placeholder: "e.g. Base Xcode 26.6 (17F113), Target Xcode 27.2 (27B52), Swift 6.4.2"
+    validations:
+      required: true
+
+  - type: textarea
+    id: output
+    attributes:
+      label: Command output / `xlp audit` / `xlp verify`
+      description: Paste redacted error output or `xlp verify` results. Do not include Apple ID tokens, cookies, certificates, or private paths.
+      render: text
+    validations:
+      required: true

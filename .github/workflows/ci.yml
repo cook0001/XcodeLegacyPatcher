@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: macOS (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Compile-check native C shims
+        run: |
+          /usr/bin/clang -O2 -Wall -Wextra -Werror \
+            -DXLP_REAL_BIN_NAME='"tool.real"' \
+            native/xlp_tool_shim.c -o /tmp/xlp_tool_shim_check
+          /usr/bin/clang -O2 -Wall -Wextra -Werror \
+            -c native/xlp_plugin_server.c -o /tmp/xlp_plugin_server_check.o
+          rm -f /tmp/xlp_tool_shim_check /tmp/xlp_plugin_server_check.o
+
+      - name: Run unit and integration tests (Python 3.12)
+        run: python3 -W error -m unittest discover -s tests -v
+
+      - name: Run unit and integration tests (Xcode bundled Python 3.9)
+        run: |
+          DEV_DIR="$(xcode-select -p)"
+          if [ -x "$DEV_DIR/usr/bin/python3" ]; then
+            "$DEV_DIR/usr/bin/python3" --version
+            "$DEV_DIR/usr/bin/python3" -W error -m unittest discover -s tests -v
+          fi
+
+      - name: Verify CLI launcher and live host audit
+        run: |
+          ./bin/xlp --version
+          ./bin/xlp --help >/dev/null
+          XCODE_APP="$(dirname "$(dirname "$(xcode-select -p)")")"
+          ./bin/xlp audit --base-xcode "$XCODE_APP"
+
+      - name: Verify package installation
+        run: |
+          python3 -m pip install --no-deps .
+          xlp --version

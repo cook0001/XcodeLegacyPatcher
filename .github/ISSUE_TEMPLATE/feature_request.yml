@@ -1,0 +1,19 @@
+name: Feature request
+description: Propose a new capability or compatibility target for xlp
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: Describe the workflow or legacy Mac / Xcode combination you want supported.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: Outline how you expect xlp to behave.
+    validations:
+      required: false

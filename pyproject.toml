@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "xcode-legacy-patcher"
+version = "0.1.0"
+description = "SDK transplanter, hybrid x86_64 Swift toolchain builder, DDI extractor, and host OS gate patcher for legacy Macs"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.9"
+
+[project.urls]
+Homepage = "https://github.com/cook0001/XcodeLegacyPatcher"
+Repository = "https://github.com/cook0001/XcodeLegacyPatcher"
+Issues = "https://github.com/cook0001/XcodeLegacyPatcher/issues"
+
+[project.scripts]
+xlp = "xlp.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["xlp*"]

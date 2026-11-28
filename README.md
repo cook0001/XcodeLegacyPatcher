@@ -1,0 +1,96 @@
+# XcodeLegacyPatcher (`xlp`)
+
+Tools for running newer Apple SDKs, toolchains, and device support on legacy Macs without mutating `/Applications/Xcode.app`.
+
+## What it does
+
+1. **Newer SDKs on Intel Macs (`xlp patch`)**:
+   - Clones an installed Intel-capable Xcode (e.g. Xcode 26.5 or 26.6) using APFS kernel `clonefile(2)` copy-on-write, leaving `/Applications/Xcode.app` untouched.
+   - Accepts either an extracted `Xcode.app` or a raw `.xip` archive for `--target-xcode`, and either an unpacked `.xctoolchain` or a `swift.org` `.pkg` installer for `--swift-toolchain`.
+   - Transplants SDKs and platform metadata from an `arm64`-only Xcode (e.g. Xcode 27.2) across all 10 platforms (`iPhoneOS`, `iPhoneSimulator`, `MacOSX`, `WatchOS`, `AppleTVOS`, `XROS`, `DriverKit`, and simulators).
+   - Strips unsupported `arm64e.x1-*` targets from TBD v4 stubs and `SDKSettings.{plist,json}` so Xcode 26.x's `x86_64` `ld` and `libtapi` link cleanly.
+   - Overlays a compiler-only hybrid `x86_64` Swift toolchain combining an official `swift.org` universal `x86_64` Swift 6.4.x release with Xcode 26.x's Apple `x86_64` host tools and Xcode 27.x's target compatibility archives, omitting dev-toolchain `libswiftCore.dylib` so device deployment and archiving work.
+   - Wraps `swift-driver`, `swift-frontend`, and the backing `clang` binary with an `execv()` shim (`native/xlp_tool_shim.c`) that strips Apple-private flags (`-emit-localized-strings`, `-emit-localized-strings-path`, `-ivfsstatcache`) while preserving `argv[0]`, so unmodified projects with target-level `SWIFT_EMIT_LOC_STRINGS = YES` build without CLI overrides.
+   - Compiles and installs `xlp_plugin_server` (`native/xlp_plugin_server.c`), a Seatbelt-safe in-process C adapter linking Xcode 26.x's `libSwiftInProcPluginServer.dylib`, so Apple's `x86_64` macro plugins (`SwiftUIMacros`, `SwiftDataMacros`, `ObservationMacros`, `FoundationMacros`, `PreviewsMacros`, `AppIntentsMacros`) work against SDK 27.x, including adapting `@State` (`_makeStorage_v0` -> `_makeStorage`) and SDK 27.x `EntryTypeCheck*` helper macros.
+   - Preserves host-runtime-matching `SystemVersion.plist` / `Platform.Version` on runtime-gated platforms so Xcode IDE and `xcodebuild` keep physical devices and host Simulators eligible, disables `SDK_STAT_CACHE_ENABLE` and `SWIFT_EMIT_LOC_STRINGS` in platform defaults, and stamps `DTSDKBuild`, `DTPlatformBuild`, `DTPlatformVersion`, and optional `DTXcode`/`DTXcodeBuild` (`--spoof-xcode-metadata`) into platform `Info.plist` `AdditionalInfo` without altering `Xcode.app/Contents/Info.plist` or stripping Apple private entitlements.
+
+2. **Standalone hybrid `.xctoolchain` (`xlp toolchain`)**:
+   - Builds an installable compiler-only `.xctoolchain` for `~/Library/Developer/Toolchains/`.
+
+3. **Physical device support (`xlp device-support`)**:
+   - Extracts device-side ARM64 `CandidateDDIs/*_DDI.dmg` and `version.plist` from `XcodeSystemResources.pkg` and verifies `x86_64` slices in `MobileDevice.pkg`.
+   - Refuses to install `arm64e`-only `CoreDevice.framework` / `CoreSimulator.framework` onto an `x86_64` host.
+
+4. **Same-architecture older-macOS Xcode patching (`xlp host-patch`)**:
+   - Clones a newer Xcode matching the host CPU architecture, audits Mach-O `minos` and required `/System/Library/PrivateFrameworks` links, lowers `LSMinimumSystemVersion`, and optionally quarantines OS-coupled `IDEIntelligence*` plugins.
+
+5. **Auditing and verification (`xlp audit`, `xlp verify`)**:
+   - `xlp audit` inspects host OS, base/target Xcode bundles (or `.xip`), Swift toolchains (or `.pkg`), macro diffs, `.tbd` `arm64e.x1` counts, and private framework links.
+   - `xlp verify` runs live checks against a patched Xcode bundle (`xcodebuild -showsdks`, Swift/Clang versions, SwiftUI/SwiftData/Observation/`@State`/`@Entry`/`#Predicate`/`#Preview` compile, `arm64` iOS link, `x86_64` Simulator link, `x86_64` macOS compile/link/run, and iOS Metal shader compile/link via `metal` + `metallib`, skippable with `--skip-metal`) and audits built `.xcarchive`/`.app` bundles (`vtool`, `plutil`, `codesign`).
+
+## Prerequisites
+
+- Base Intel-capable Xcode (tested with Xcode 26.5 and 26.6).
+- Matching Metal Toolchain installed for your base Xcode if you build projects with `.metal` shaders (or run `xlp verify` without `--skip-metal`):
+  ```bash
+  xcodebuild -downloadComponent MetalToolchain
+  ```
+- Python 3.9+ (standard library only; no third-party Python dependencies).
+
+## Documentation
+
+- [Architecture](docs/architecture.md)
+- [Troubleshooting](docs/troubleshooting.md)
+- [Changelog](CHANGELOG.md)
+- [Contributing](CONTRIBUTING.md)
+- [Security Policy](SECURITY.md)
+- [License (BSD 3-Clause)](LICENSE)
+
+## Usage
+
+```bash
+# 1. Audit local Xcode 26.x, target Xcode (.app or .xip), and Swift 6.4.x (.xctoolchain or .pkg)
+xlp audit \
+  --base-xcode /Applications/Xcode.app \
+  --target-xcode /path/to/Xcode_27.2.xip \
+  --swift-toolchain /path/to/swift-6.4.2-RELEASE-osx.pkg
+
+# 2. Build a CoW-cloned patched Xcode (non-destructive)
+xlp patch \
+  --base-xcode /Applications/Xcode.app \
+  --target-xcode /path/to/Xcode_27.2.xip \
+  --swift-toolchain /path/to/swift-6.4.2-RELEASE-osx.pkg \
+  --output /Applications/Xcode-27.2-Legacy.app \
+  --spoof-xcode-metadata
+
+# 3. Verify the patched Xcode bundle (pass --skip-metal if MetalToolchain is not installed)
+xlp verify --xcode /Applications/Xcode-27.2-Legacy.app --expect-sdk 27.2
+
+# 4. Stage safe physical-device DDIs and check MobileDevice.pkg compatibility
+xlp device-support \
+  --target-xcode /path/to/Xcode_27.2.app \
+  --stage-dir ./staged-device-support
+
+# 5. Inspect a built archive or app bundle for App Store Connect metadata
+xlp verify --archive /path/to/MyApp.xcarchive
+
+# 6. Same-architecture older-macOS host gate patching (e.g., Apple Silicon on older macOS)
+xlp host-patch \
+  --source-xcode /path/to/Xcode_27.2.app \
+  --output /Applications/Xcode-27-Patched.app \
+  --disable-intelligence-plugins
+```
+
+## Development
+
+Run the test suite with warnings as errors:
+
+```bash
+python3 -W error -m unittest discover -s tests -v
+```
+
+## Known architectural limits
+
+- **iOS 27 Simulator runtime on Intel**: Apple dropped `x86_64` slices from the iOS 27 `.simruntime` disk images, and CoreSimulator runs simulator processes directly on the host Darwin kernel. `iPhoneSimulator27.2.sdk` still includes `x86_64` stubs and interfaces, so projects build, run, and test against an installed `x86_64` iOS 26.5 Simulator runtime with deployment target `<= 26.5`, while iOS 27-only APIs require a physical device.
+- **Closed-source Xcode 27 tools**: `actool`, `ibtool`, and `metal` remain from base Xcode 26.x (`x86_64`). New Apple-proprietary Swift macro plugins introduced in Xcode 27 (`libBaseBoardMacros.dylib`, `libStateReportingMacros.dylib`) are `arm64`-only and not bridged.
+- **App Store Connect enforcement**: Server-side upload rules can inspect tool stamps inside `.car`/`.nib` assets or reject older `actool`/`ibtool` versions even when `Info.plist` and `LC_BUILD_VERSION` report SDK 27.2. Verify live with `xcrun altool --validate-app` or TestFlight before release.
