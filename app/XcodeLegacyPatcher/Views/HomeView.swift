@@ -199,7 +199,8 @@ struct HomeView: View {
 
     private func xcodeSubtitle(_ xcode: DetectedXcode) -> String {
         if let manifest = xcode.manifest, let tgt = manifest.targetVersion {
-            return "Base \(xcode.version) · SDK \(tgt) · \(xcode.path.path)"
+            let preTag = manifest.targetPrerelease == true ? " (Pre-Release)" : ""
+            return "Base \(xcode.version) · SDK \(tgt)\(preTag) · \(xcode.path.path)"
         }
         let archs = xcode.architectures.joined(separator: "/")
         let sdk = xcode.iosSDKVersion.map { "iOS SDK \($0)" } ?? "Xcode \(xcode.version)"
@@ -234,6 +235,12 @@ struct HomeView: View {
         HStack(spacing: 12) {
             Button("Tools") {
                 state.showToolsSheet = true
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+
+            Button("Catalog") {
+                state.showCatalogSheet = true
             }
             .buttonStyle(.bordered)
             .controlSize(.small)

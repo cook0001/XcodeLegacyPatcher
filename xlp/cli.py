@@ -12,6 +12,7 @@ from typing import Any
 
 from . import __version__
 from .audit import run_audit
+from .catalog import run_catalog
 from .device import format_install_instructions, stage_device_support
 from .host_gate import patch_xcode_host_gate
 from .patch import build_patched_xcode
@@ -43,6 +44,17 @@ def _build_parser() -> argparse.ArgumentParser:
     p_audit.add_argument("--target-xcode", type=Path, default=None, help="Path to target Xcode .app bundle or .xip archive")
     p_audit.add_argument("--swift-toolchain", type=Path, default=None, help="Path to swift.org .xctoolchain dir or .pkg installer")
     p_audit.add_argument("--json", action="store_true", dest="as_json")
+
+    # catalog
+    p_cat = sub.add_parser(
+        "catalog",
+        parents=[common],
+        help="Show the Xcode-to-Swift compatibility catalog with official reference and download links",
+    )
+    p_cat.add_argument("--xcode", default=None, help="Look up a specific Xcode version (e.g. 27.3, 27.2, 26.6)")
+    p_cat.add_argument("--series", choices=["27", "26"], default=None, help="Filter to Xcode 27.x or 26.x entries")
+    p_cat.add_argument("--prerelease", action="store_true", help="Show only pre-release Xcode beta entries")
+    p_cat.add_argument("--json", action="store_true", dest="as_json")
 
     # patch
     p_patch = sub.add_parser(
@@ -161,6 +173,16 @@ def main(argv: list[str] | None = None) -> int:
                 as_json=args.as_json,
             )
             _append_log(log_file, "INFO", "audit completed")
+            return 0
+
+        if args.command == "catalog":
+            run_catalog(
+                xcode_version=args.xcode,
+                series=args.series,
+                prerelease_only=args.prerelease,
+                as_json=args.as_json,
+            )
+            _append_log(log_file, "INFO", "catalog completed")
             return 0
 
         if args.command == "patch":

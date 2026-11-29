@@ -93,41 +93,107 @@ enum CatalogService {
         }
         return CompatibilityCatalog(
             schemaVersion: 1,
+            references: [
+                "xcodereleases": "https://xcodereleases.com",
+                "apple_downloads": "https://developer.apple.com/download/all/",
+                "swift_install_macos": "https://www.swift.org/install/macos/",
+            ],
             toolchains: [
                 SwiftToolchainSpec(
                     swiftVersion: "6.4.2",
                     displayName: "Swift 6.4.2 Release (Universal)",
                     pkgURL: URL(string: "https://download.swift.org/swift-6.4.2-release/xcode/swift-6.4.2-RELEASE/swift-6.4.2-RELEASE-osx.pkg")!,
+                    releaseURL: URL(string: "https://github.com/swiftlang/swift/releases/tag/swift-6.4.2-RELEASE"),
+                    releaseDate: "2026-10-29",
+                    pairedXcode: "Xcode 27.2",
                     sha256: "0a7d8489900d21dbf5f0187cb570e646a4c0226d0ddef2cbde8c7f54dfe79736",
                     sizeBytes: 1_591_283_484
                 )
             ],
             xcodeRules: [
-                XcodeCompatibilityRule(xcodePrefix: "27.", recommendedSwift: "6.4.2", notes: nil)
+                XcodeCompatibilityRule(
+                    xcodePrefix: "27.",
+                    displayName: "Xcode 27.x (Fallback)",
+                    latestBuild: nil,
+                    iosSDK: "27.x",
+                    xcodeSwift: "6.4.x",
+                    recommendedSwift: "6.4.2",
+                    recommendedBaseXcode: "26.6",
+                    architectures: ["arm64"],
+                    prerelease: false,
+                    status: "mapped",
+                    releaseNotesURL: URL(string: "https://developer.apple.com/documentation/xcode-release-notes"),
+                    appleDownloadURL: URL(string: "https://developer.apple.com/download/all/"),
+                    notes: nil
+                )
             ]
         )
     }
 
     static func compareVersions(_ lhs: String, _ rhs: String) -> ComparisonResult {
-        let a = versionTuple(lhs)
-        let b = versionTuple(rhs)
-        let maxCount = max(a.count, b.count)
+        let a = parseVersion(lhs)
+        let b = parseVersion(rhs)
+        let maxCount = max(a.core.count, b.core.count)
         for idx in 0..<maxCount {
-            let av = idx < a.count ? a[idx] : 0
-            let bv = idx < b.count ? b[idx] : 0
+            let av = idx < a.core.count ? a.core[idx] : 0
+            let bv = idx < b.core.count ? b.core[idx] : 0
             if av < bv { return .orderedAscending }
             if av > bv { return .orderedDescending }
         }
-        return .orderedSame
+        switch (a.prerelease, b.prerelease) {
+        case (nil, nil):
+            return .orderedSame
+        case (nil, .some):
+            return .orderedDescending
+        case (.some, nil):
+            return .orderedAscending
+        case (.some(let ap), .some(let bp)):
+            return comparePrereleaseIdentifiers(ap, bp)
+        }
     }
 
     static func versionTuple(_ version: String) -> [Int] {
-        version
-            .trimmingCharacters(in: .whitespacesAndNewlines)
+        parseVersion(version).core
+    }
+
+    private static func parseVersion(_ raw: String) -> (core: [Int], prerelease: [String]?) {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        let withoutBuild = trimmed.split(separator: "+", maxSplits: 1, omittingEmptySubsequences: false).first.map(String.init) ?? trimmed
+        let parts = withoutBuild.split(separator: "-", maxSplits: 1, omittingEmptySubsequences: false)
+        let coreStr = String(parts[0])
+        let core = coreStr
             .split(separator: ".")
             .compactMap { part -> Int? in
                 let digits = part.prefix { $0.isNumber }
                 return digits.isEmpty ? nil : Int(digits)
             }
+        let prerelease: [String]? = parts.count > 1 && !parts[1].isEmpty
+            ? String(parts[1]).split(separator: ".").map(String.init)
+            : nil
+        return (core, prerelease)
+    }
+
+    private static func comparePrereleaseIdentifiers(_ lhs: [String], _ rhs: [String]) -> ComparisonResult {
+        let count = min(lhs.count, rhs.count)
+        for idx in 0..<count {
+            let a = lhs[idx]
+            let b = rhs[idx]
+            if a == b { continue }
+            let aNum = Int(a)
+            let bNum = Int(b)
+            switch (aNum, bNum) {
+            case let (an?, bn?):
+                return an < bn ? .orderedAscending : .orderedDescending
+            case (_?, nil):
+                return .orderedAscending
+            case (nil, _?):
+                return .orderedDescending
+            case (nil, nil):
+                return a < b ? .orderedAscending : .orderedDescending
+            }
+        }
+        if lhs.count < rhs.count { return .orderedAscending }
+        if lhs.count > rhs.count { return .orderedDescending }
+        return .orderedSame
     }
 }

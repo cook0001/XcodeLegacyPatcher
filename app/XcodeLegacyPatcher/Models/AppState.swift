@@ -57,6 +57,7 @@ final class AppState {
 
     // Sheets & alerts
     var showAppleSignInSheet = false
+    var showCatalogSheet = false
     var showToolsSheet = false
     var activeError: XLPGUIError?
     var showErrorReportSheet = false
@@ -77,6 +78,26 @@ final class AppState {
             if !showBetaReleases && release.isPrerelease { return false }
             return true
         }
+    }
+
+    var selectedCompatibilityRule: XcodeCompatibilityRule? {
+        if sourceMode == .catalog, let rel = selectedRelease {
+            return compatibility.rule(forXcodeVersion: rel.versionNumber)
+        }
+        if let local = localTargetURL {
+            return compatibility.rule(forXcodeVersion: Self.inferVersion(fromLocalTarget: local))
+        }
+        return nil
+    }
+
+    func ensureValidSelectedRelease() {
+        let visible = filteredReleases
+        if let current = selectedRelease, visible.contains(current) {
+            syncMatchedToolchainAndOutputName()
+            return
+        }
+        selectedRelease = visible.first(where: { $0.versionNumber.hasPrefix("27.") }) ?? visible.first
+        syncMatchedToolchainAndOutputName()
     }
 
     var outputDirectoryURL: URL {
@@ -156,9 +177,17 @@ final class AppState {
             let suffix = rel.isPrerelease ? "-\(rel.version.release?.label.replacingOccurrences(of: " ", with: "") ?? "Beta")" : ""
             outputName = "Xcode-\(rel.versionNumber)\(suffix)-Legacy.app"
         } else if let local = localTargetURL {
-            targetVer = local.deletingPathExtension().lastPathComponent.replacingOccurrences(of: "Xcode_", with: "")
+            targetVer = Self.inferVersion(fromLocalTarget: local)
             swiftHint = nil
-            outputName = "Xcode-\(targetVer)-Legacy.app"
+            let stem = local.deletingPathExtension().lastPathComponent.replacingOccurrences(of: "Xcode_", with: "")
+            let label: String
+            if local.pathExtension.lowercased() == "app" && !stem.hasPrefix(targetVer) {
+                let suffix = stem == "Xcode" ? "" : stem.replacingOccurrences(of: "Xcode-", with: "")
+                label = suffix.isEmpty ? targetVer : "\(targetVer)-\(suffix)"
+            } else {
+                label = stem
+            }
+            outputName = "Xcode-\(label)-Legacy.app"
         } else {
             return
         }
@@ -325,6 +354,7 @@ final class AppState {
                     filename: spec.pkgURL.lastPathComponent,
                     expectedSHA256: spec.sha256,
                     requiresAppleAuth: false,
+                    verifySwiftPkgSignature: true,
                     onProgress: { [weak self] prog in
                         Task { @MainActor in
                             self?.progressFraction = 0.35 + prog.fractionCompleted * 0.25
@@ -561,6 +591,19 @@ final class AppState {
 
     static func formatBytes(_ bytes: Int64) -> String {
         ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+    }
+
+    static func inferVersion(fromLocalTarget url: URL) -> String {
+        if url.pathExtension.lowercased() == "app" {
+            let infoURL = url.appendingPathComponent("Contents/Info.plist")
+            if let data = try? Data(contentsOf: infoURL),
+               let dict = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
+               let version = dict["CFBundleShortVersionString"] as? String,
+               !version.isEmpty {
+                return version
+            }
+        }
+        return url.deletingPathExtension().lastPathComponent.replacingOccurrences(of: "Xcode_", with: "")
     }
 
     private static func formatDownloadProgress(_ prog: DownloadProgress) -> String {

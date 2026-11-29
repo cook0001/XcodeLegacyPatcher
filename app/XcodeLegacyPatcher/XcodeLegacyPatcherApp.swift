@@ -26,6 +26,10 @@ struct XcodeLegacyPatcherApp: App {
                     }
             }
             CommandGroup(replacing: .help) {
+                Button("Compatibility Catalog...") {
+                    state.showCatalogSheet = true
+                }
+                Divider()
                 Button("Export Diagnostic Report...") {
                     state.activeError = nil
                     state.showErrorReportSheet = true
@@ -71,6 +75,9 @@ struct RootContainerView: View {
                     state.showAppleSignInSheet = false
                 }
             )
+        }
+        .sheet(isPresented: $state.showCatalogSheet) {
+            CatalogSheet(state: state)
         }
         .sheet(isPresented: $state.showToolsSheet) {
             ToolsSheet(state: state)

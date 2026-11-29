@@ -10,7 +10,9 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
 
+from xlp import __version__
 from xlp.cli import main as cli_main
+from xlp.patch import is_prerelease_xcode
 from xlp.util import REPO_ROOT, XLPError, resolve_xcode_source
 from xlp.verify import verify_patched_xcode
 
@@ -148,7 +150,7 @@ class TestVerifyMetalAndLauncher(unittest.TestCase):
                 check=False,
             )
             self.assertEqual(proc.returncode, 0, proc.stderr)
-            self.assertIn("xlp 0.1.0", proc.stdout)
+            self.assertIn(f"xlp {__version__}", proc.stdout)
 
     def test_patch_progress_json_emits_structured_error_and_writes_log_file(self) -> None:
         import json
@@ -186,6 +188,48 @@ class TestVerifyMetalAndLauncher(unittest.TestCase):
             log_text = log_path.read_text(encoding="utf-8")
             self.assertIn("[ERROR]", log_text)
             self.assertIn("Invalid base Xcode bundle", log_text)
+
+    def test_is_prerelease_xcode_detection(self) -> None:
+        self.assertTrue(
+            is_prerelease_xcode(
+                Path("/tmp/Xcode_27.3_beta_2.xip"),
+                Path("/tmp/Xcode-beta.app"),
+                {"CFBundleName": "Xcode"},
+                {"ProductBuildVersion": "27C5035i"},
+            )
+        )
+        self.assertTrue(
+            is_prerelease_xcode(
+                Path("/tmp/Xcode.app"),
+                Path("/tmp/Xcode.app"),
+                {"CFBundleName": "Xcode"},
+                {"ProductBuildVersion": "27C5035i"},
+            )
+        )
+        self.assertTrue(
+            is_prerelease_xcode(
+                Path("/tmp/Xcode_27.2_Release_Candidate.xip"),
+                Path("/tmp/Xcode.app"),
+                {"CFBundleName": "Xcode"},
+                {"ProductBuildVersion": "27B48"},
+            )
+        )
+        self.assertFalse(
+            is_prerelease_xcode(
+                Path("/tmp/Xcode_27.2.xip"),
+                Path("/tmp/Xcode.app"),
+                {"CFBundleName": "Xcode"},
+                {"ProductBuildVersion": "27B52"},
+            )
+        )
+        self.assertFalse(
+            is_prerelease_xcode(
+                Path("/tmp/Xcode_27.xip"),
+                Path("/tmp/Xcode.app"),
+                {"CFBundleName": "Xcode"},
+                {"ProductBuildVersion": "27A266a"},
+            )
+        )
 
 
 if __name__ == "__main__":

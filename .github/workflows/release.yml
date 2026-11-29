@@ -33,9 +33,90 @@ jobs:
             -destination 'platform=macOS' \
             -derivedDataPath build/release_test_dd
 
+      - name: Determine release channel
+        id: release_meta
+        shell: bash
+        run: |
+          if [[ "${GITHUB_REF_NAME}" == *-* ]]; then
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Import Developer ID certificate and configure AppSign notary profile
+        id: signing
+        env:
+          DEVELOPER_ID_CERT_P12_BASE64: ${{ secrets.DEVELOPER_ID_CERT_P12_BASE64 }}
+          DEVELOPER_ID_CERT_PASSWORD: ${{ secrets.DEVELOPER_ID_CERT_PASSWORD }}
+          APPLE_NOTARY_KEY_BASE64: ${{ secrets.APPLE_NOTARY_KEY_BASE64 }}
+          APPLE_NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+          APPLE_NOTARY_ISSUER_ID: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "$DEVELOPER_ID_CERT_P12_BASE64" ] || [ -z "$DEVELOPER_ID_CERT_PASSWORD" ]; then
+            echo "::warning::DEVELOPER_ID_CERT_P12_BASE64/DEVELOPER_ID_CERT_PASSWORD not configured; building ad-hoc signed DMG."
+            echo "sign_identity=-" >> "$GITHUB_OUTPUT"
+            echo "notarize=false" >> "$GITHUB_OUTPUT"
+            echo "keychain_path=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          KEYCHAIN_PATH="${RUNNER_TEMP}/xlp-signing.keychain-db"
+          KEYCHAIN_PASS="$(openssl rand -hex 24)"
+          CERT_PATH="${RUNNER_TEMP}/developer_id.p12"
+
+          printf '%s' "$DEVELOPER_ID_CERT_P12_BASE64" | base64 --decode > "$CERT_PATH"
+          security create-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+          security import "$CERT_PATH" \
+            -P "$DEVELOPER_ID_CERT_PASSWORD" \
+            -A -t cert -f pkcs12 \
+            -k "$KEYCHAIN_PATH"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+          security list-keychains -d user -s "$KEYCHAIN_PATH" login.keychain-db
+          rm -f "$CERT_PATH"
+
+          SIGN_IDENTITY="$(security find-identity -v -p codesigning "$KEYCHAIN_PATH" | awk -F'"' '/Developer ID Application:/ {print $2; exit}')"
+          if [ -z "$SIGN_IDENTITY" ]; then
+            echo "::error::No Developer ID Application certificate found in imported P12"
+            exit 1
+          fi
+          echo "sign_identity=$SIGN_IDENTITY" >> "$GITHUB_OUTPUT"
+          echo "keychain_path=$KEYCHAIN_PATH" >> "$GITHUB_OUTPUT"
+
+          if [ -n "$APPLE_NOTARY_KEY_BASE64" ] && [ -n "$APPLE_NOTARY_KEY_ID" ] && [ -n "$APPLE_NOTARY_ISSUER_ID" ]; then
+            KEY_PATH="${RUNNER_TEMP}/AuthKey_${APPLE_NOTARY_KEY_ID}.p8"
+            printf '%s' "$APPLE_NOTARY_KEY_BASE64" | base64 --decode > "$KEY_PATH"
+            xcrun notarytool store-credentials "AppSign" \
+              --key "$KEY_PATH" \
+              --key-id "$APPLE_NOTARY_KEY_ID" \
+              --issuer "$APPLE_NOTARY_ISSUER_ID" \
+              --keychain "$KEYCHAIN_PATH"
+            rm -f "$KEY_PATH"
+            echo "notarize=true" >> "$GITHUB_OUTPUT"
+          elif [ -n "$APPLE_ID" ] && [ -n "$APPLE_TEAM_ID" ] && [ -n "$APPLE_APP_PASSWORD" ]; then
+            xcrun notarytool store-credentials "AppSign" \
+              --apple-id "$APPLE_ID" \
+              --team-id "$APPLE_TEAM_ID" \
+              --password "$APPLE_APP_PASSWORD" \
+              --keychain "$KEYCHAIN_PATH"
+            echo "notarize=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Developer ID certificate imported without notarization secrets; DMG will be signed but not notarized."
+            echo "notarize=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Build universal macOS app DMG and Python archives
         env:
-          XLP_SIGN_IDENTITY: "-"
+          XLP_SIGN_IDENTITY: ${{ steps.signing.outputs.sign_identity }}
+          XLP_NOTARY_PROFILE: ${{ steps.signing.outputs.notarize == 'true' && 'AppSign' || '' }}
+          XLP_NOTARY_KEYCHAIN: ${{ steps.signing.outputs.keychain_path }}
+          XLP_SKIP_NOTARIZE: ${{ steps.signing.outputs.notarize == 'true' && '0' || '1' }}
+          XLP_REQUIRE_NOTARIZE: ${{ steps.signing.outputs.notarize == 'true' && '1' || '0' }}
         run: |
           ./scripts/build_dmg.sh
           python3 -m pip install build
@@ -43,9 +124,16 @@ jobs:
           (cd dist && shasum -a 256 XcodeLegacyPatcher.dmg *.tar.gz *.whl > SHA256SUMS.txt)
           cat dist/SHA256SUMS.txt
 
+      - name: Clean up temporary signing keychain
+        if: always() && steps.signing.outputs.keychain_path != ''
+        run: |
+          security delete-keychain "${{ steps.signing.outputs.keychain_path }}" || true
+          rm -f "${RUNNER_TEMP}/developer_id.p12" "${RUNNER_TEMP}"/AuthKey_*.p8
+
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v3
         with:
+          prerelease: ${{ steps.release_meta.outputs.prerelease == 'true' }}
           generate_release_notes: true
           files: |
             dist/XcodeLegacyPatcher.dmg

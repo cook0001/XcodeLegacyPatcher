@@ -39,6 +39,7 @@ Tools for running newer Apple SDKs, toolchains, and device support on legacy Mac
 
 ## Documentation
 
+- [Compatibility Catalog (Xcode 26/27 -> Swift 6.x)](docs/compatibility.md)
 - [Architecture](docs/architecture.md)
 - [Troubleshooting](docs/troubleshooting.md)
 - [Changelog](CHANGELOG.md)
@@ -49,6 +50,10 @@ Tools for running newer Apple SDKs, toolchains, and device support on legacy Mac
 ## Usage
 
 ```bash
+# 0. Inspect the full Xcode 26/27 -> Swift 6.x catalog and reference links
+xlp catalog
+xlp catalog --xcode 27.3
+
 # 1. Audit local Xcode 26.x, target Xcode (.app or .xip), and Swift 6.4.x (.xctoolchain or .pkg)
 xlp audit \
   --base-xcode /Applications/Xcode.app \
@@ -91,11 +96,18 @@ xlp host-patch \
 - **Error logging & diagnostics**: rolling session logs in `~/Library/Logs/XcodeLegacyPatcher/` with secret/username redaction, actionable error recovery actions, and one-click `.zip`/Markdown diagnostic report export.
 - **Optional updater**: checks GitHub Releases (`cook0001/XcodeLegacyPatcher`) without forcing updates (`Later` / `Skip This Version`), verifying `SHA256SUMS.txt` and `codesign --verify --deep --strict` before replacing and relaunching.
 
-Build a local universal Release `.dmg` (and `dist/SHA256SUMS.txt`):
+Build, sign, notarize, and staple a universal Release `.dmg` (and `dist/SHA256SUMS.txt`):
 
 ```bash
+# Uses Developer ID Application from Keychain and the `AppSign` notarytool profile by default
 ./scripts/build_dmg.sh
+
+# Local unsigned/ad-hoc or skip notarization:
+XLP_SKIP_NOTARIZE=1 ./scripts/build_dmg.sh
+XLP_SIGN_IDENTITY="-" ./scripts/build_dmg.sh
 ```
+
+In `.github/workflows/release.yml`, tags containing a pre-release suffix (such as `v0.2.0-beta.1` for Xcode beta support) are published automatically as GitHub Pre-releases. Configure `DEVELOPER_ID_CERT_P12_BASE64`, `DEVELOPER_ID_CERT_PASSWORD`, and either `APPLE_NOTARY_KEY_BASE64`/`APPLE_NOTARY_KEY_ID`/`APPLE_NOTARY_ISSUER_ID` or `APPLE_ID`/`APPLE_TEAM_ID`/`APPLE_APP_PASSWORD` repository secrets to enable Developer ID signing and notarization in CI releases.
 
 ## Development
 

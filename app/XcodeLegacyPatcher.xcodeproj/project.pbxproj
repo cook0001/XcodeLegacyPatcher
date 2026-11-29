@@ -27,6 +27,7 @@
 		7E7B8AAAA9D9CCCECD202860 /* UpdateSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41FEFDD15F20BF1130ACC92F /* UpdateSheet.swift */; };
 		8F2C89D6F3E170F40C587258 /* AppleSignInSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD66313D1FB95FECF184172A /* AppleSignInSheet.swift */; };
 		49F47D638ED484E01232AD75 /* ToolsSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88913FAB09C8CB104B972F24 /* ToolsSheet.swift */; };
+		A1B2C3D4E5F60718293A4B5C /* CatalogSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2C3D4E5F60718293A4B5C6D /* CatalogSheet.swift */; };
 		4943FF9575C48E334C83E6C1 /* XcodeLegacyPatcherTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 828D6F5348D76D6233B514B5 /* XcodeLegacyPatcherTests.swift */; };
 		7F541BB7BBCE1C0E2C548264 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 8B40A3F1CAC9ADB66B78DD5C /* Assets.xcassets */; };
 		24103B7C5ADF4D8703DF3395 /* compatibility.json in Resources */ = {isa = PBXBuildFile; fileRef = 163029C2188E3F207B4E92B6 /* compatibility.json */; };
@@ -63,6 +64,7 @@
 		41FEFDD15F20BF1130ACC92F /* UpdateSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "UpdateSheet.swift"; sourceTree = "<group>"; };
 		AD66313D1FB95FECF184172A /* AppleSignInSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppleSignInSheet.swift"; sourceTree = "<group>"; };
 		88913FAB09C8CB104B972F24 /* ToolsSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ToolsSheet.swift"; sourceTree = "<group>"; };
+		B2C3D4E5F60718293A4B5C6D /* CatalogSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CatalogSheet.swift"; sourceTree = "<group>"; };
 		828D6F5348D76D6233B514B5 /* XcodeLegacyPatcherTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "XcodeLegacyPatcherTests.swift"; sourceTree = "<group>"; };
 		7BFED03D1DF6454A6409F07E /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		8B40A3F1CAC9ADB66B78DD5C /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -147,6 +149,7 @@
 				2F427103544330E07AA5947E /* ErrorReportSheet.swift */,
 				41FEFDD15F20BF1130ACC92F /* UpdateSheet.swift */,
 				AD66313D1FB95FECF184172A /* AppleSignInSheet.swift */,
+				B2C3D4E5F60718293A4B5C6D /* CatalogSheet.swift */,
 				88913FAB09C8CB104B972F24 /* ToolsSheet.swift */,
 			);
 			path = Views;
@@ -310,6 +313,7 @@
 				2B5C9FED7B1A09C5E4DD9E24 /* ErrorReportSheet.swift in Sources */,
 				7E7B8AAAA9D9CCCECD202860 /* UpdateSheet.swift in Sources */,
 				8F2C89D6F3E170F40C587258 /* AppleSignInSheet.swift in Sources */,
+				A1B2C3D4E5F60718293A4B5C /* CatalogSheet.swift in Sources */,
 				49F47D638ED484E01232AD75 /* ToolsSheet.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -379,7 +383,7 @@
 				COMBINE_HIDPI_IMAGES = YES;
 				INFOPLIST_FILE = XcodeLegacyPatcher/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 0.2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = org.xcodelegacypatcher.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 			};
@@ -393,9 +397,10 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
 				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
 				INFOPLIST_FILE = XcodeLegacyPatcher/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 0.2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = org.xcodelegacypatcher.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 			};

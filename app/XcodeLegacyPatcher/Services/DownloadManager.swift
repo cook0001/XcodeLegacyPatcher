@@ -36,6 +36,7 @@ final class DownloadManager: NSObject, @unchecked Sendable {
         filename: String? = nil,
         expectedSHA256: String? = nil,
         requiresAppleAuth: Bool = false,
+        verifySwiftPkgSignature: Bool = false,
         onProgress: @escaping @Sendable (DownloadProgress) -> Void
     ) async throws -> URL {
         let fm = FileManager.default
@@ -48,6 +49,9 @@ final class DownloadManager: NSObject, @unchecked Sendable {
             if let expected = expectedSHA256?.lowercased(), !expected.isEmpty {
                 let actual = try Self.sha256Hex(of: destination)
                 if actual == expected {
+                    if verifySwiftPkgSignature {
+                        try Self.verifySwiftPackageSignature(at: destination)
+                    }
                     DiagnosticLogger.shared.log(.info, category: "download", "Using verified cached file \(targetName)")
                     let size = (try? fm.attributesOfItem(atPath: destination.path)[.size] as? Int64) ?? 0
                     onProgress(DownloadProgress(bytesWritten: size, totalBytes: max(size, 1), bytesPerSecond: 0))
@@ -59,11 +63,23 @@ final class DownloadManager: NSObject, @unchecked Sendable {
             } else {
                 let size = (try? fm.attributesOfItem(atPath: destination.path)[.size] as? Int64) ?? 0
                 if size > 1_048_576 {
-                    DiagnosticLogger.shared.log(.info, category: "download", "Using cached download \(targetName) (\(size) bytes)")
-                    onProgress(DownloadProgress(bytesWritten: size, totalBytes: size, bytesPerSecond: 0))
-                    return destination
+                    if verifySwiftPkgSignature {
+                        if (try? Self.verifySwiftPackageSignature(at: destination)) == nil {
+                            DiagnosticLogger.shared.log(.warning, category: "download", "Cached \(targetName) failed Swift Open Source pkg signature check; re-downloading")
+                            try? fm.removeItem(at: destination)
+                        } else {
+                            DiagnosticLogger.shared.log(.info, category: "download", "Using signature-verified cached download \(targetName) (\(size) bytes)")
+                            onProgress(DownloadProgress(bytesWritten: size, totalBytes: size, bytesPerSecond: 0))
+                            return destination
+                        }
+                    } else {
+                        DiagnosticLogger.shared.log(.info, category: "download", "Using cached download \(targetName) (\(size) bytes)")
+                        onProgress(DownloadProgress(bytesWritten: size, totalBytes: size, bytesPerSecond: 0))
+                        return destination
+                    }
+                } else {
+                    try? fm.removeItem(at: destination)
                 }
-                try? fm.removeItem(at: destination)
             }
         }
 
@@ -100,6 +116,16 @@ final class DownloadManager: NSObject, @unchecked Sendable {
                 throw XLPGUIError.checksumMismatch(file: targetName, expected: expected, actual: actual)
             }
             DiagnosticLogger.shared.log(.info, category: "download", "Verified SHA-256 for \(targetName)")
+        }
+
+        if verifySwiftPkgSignature {
+            do {
+                try Self.verifySwiftPackageSignature(at: downloadedURL)
+                DiagnosticLogger.shared.log(.info, category: "download", "Verified Swift Open Source Apple signature for \(targetName)")
+            } catch {
+                try? fm.removeItem(at: downloadedURL)
+                throw error
+            }
         }
 
         return downloadedURL
@@ -148,6 +174,40 @@ final class DownloadManager: NSObject, @unchecked Sendable {
             return true
         }) {}
         return hasher.finalize().map { String(format: "%02x", $0) }.joined()
+    }
+
+    static func verifySwiftPackageSignature(at pkgURL: URL) throws {
+        let proc = Process()
+        proc.executableURL = URL(fileURLWithPath: "/usr/sbin/pkgutil")
+        proc.arguments = ["--check-signature", pkgURL.path]
+        let outPipe = Pipe()
+        let errPipe = Pipe()
+        proc.standardOutput = outPipe
+        proc.standardError = errPipe
+        try proc.run()
+        proc.waitUntilExit()
+
+        let outText = String(data: outPipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+        let errText = String(data: errPipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+        let combined = outText + "\n" + errText
+
+        let ok = proc.terminationStatus == 0 && validateSwiftPkgSignatureOutput(combined)
+        if !ok {
+            throw XLPGUIError.general(
+                title: "Swift Package Signature Verification Failed",
+                message: "\(pkgURL.lastPathComponent) did not pass Apple Developer ID signature verification for Swift Open Source and was discarded.",
+                phase: "verify_download",
+                detail: combined.trimmingCharacters(in: .whitespacesAndNewlines),
+                recovery: .retry
+            )
+        }
+    }
+
+    static func validateSwiftPkgSignatureOutput(_ output: String) -> Bool {
+        let hasValidStatus = output.contains("signed by a developer certificate issued by Apple for distribution")
+        let hasSwiftAuthority = output.contains("Developer ID Installer: Swift Open Source")
+            || output.contains("(V9AUD2URP3)")
+        return hasValidStatus && hasSwiftAuthority
     }
 }
 

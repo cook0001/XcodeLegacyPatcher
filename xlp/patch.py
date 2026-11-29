@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import platform
+import re
 import sys
 import tempfile
 from collections.abc import Callable
@@ -15,6 +16,28 @@ from typing import Any
 from .sdk import ALL_PLATFORMS, PlatformTransplantResult, transplant_platform_sdk
 from .toolchain import HybridToolchainResult, overlay_hybrid_toolchain, resolve_swift_source
 from .util import XLPError, clone_tree, lipo_archs, read_plist, resolve_xcode_source
+
+_BETA_BUILD_RE = re.compile(r"^\d+[A-Z]5\d{3}[a-z]?$")
+_PRERELEASE_NAME_RE = re.compile(r"(?:^|[-_\s])(beta|rc|seed|release[-_\s]?candidate)(?:$|[-_\s.\d])", re.IGNORECASE)
+
+
+def is_prerelease_xcode(
+    source_path: Path,
+    resolved_app: Path,
+    target_info: dict[str, Any],
+    target_ver: dict[str, Any],
+) -> bool:
+    """Detect whether a target Xcode bundle or archive is a beta/RC pre-release."""
+    for name in (
+        source_path.stem,
+        resolved_app.stem,
+        str(target_info.get("CFBundleName", "")),
+        str(target_info.get("CFBundleDisplayName", "")),
+    ):
+        if name and _PRERELEASE_NAME_RE.search(name):
+            return True
+    build = str(target_ver.get("ProductBuildVersion") or target_info.get("DTXcodeBuild") or "")
+    return bool(_BETA_BUILD_RE.match(build))
 
 
 def _log(msg: str) -> None:
@@ -167,6 +190,7 @@ def build_patched_xcode(
 
         # 4. Write reproducible manifest inside cloned bundle (Contents/MacOS/Xcode untouched!).
         _emit("write_manifest", total_steps, total_steps, f"Writing manifest to {output_xcode.name}...")
+        target_prerelease = is_prerelease_xcode(target_xcode, resolved_target, target_info, target_ver)
         manifest: dict[str, Any] = {
             "mode": "sdk-and-toolchain-patch",
             "host_arch": arch,
@@ -175,6 +199,7 @@ def build_patched_xcode(
             "target_xcode": str(target_xcode),
             "target_version": target_info.get("CFBundleShortVersionString"),
             "target_build": target_ver.get("ProductBuildVersion"),
+            "target_prerelease": target_prerelease,
             "swift_version": tc_res.swift_version,
             "spoof_dt_xcode": list(spoof_pair) if spoof_pair else None,
             "platforms": [

@@ -23,6 +23,13 @@ struct PatchSetupView: View {
 
                 Spacer()
 
+                Button("Catalog") {
+                    state.showCatalogSheet = true
+                }
+                .buttonStyle(.borderless)
+                .font(.callout)
+                .help("Open Xcode & Swift compatibility catalog")
+
                 Button {
                     Task { await state.refreshCatalog(force: true) }
                 } label: {
@@ -68,6 +75,9 @@ struct PatchSetupView: View {
         .padding(24)
         .onChange(of: state.selectedRelease) { _, _ in
             state.syncMatchedToolchainAndOutputName()
+        }
+        .onChange(of: state.showBetaReleases) { _, _ in
+            state.ensureValidSelectedRelease()
         }
         .onChange(of: state.sourceMode) { _, _ in
             state.syncMatchedToolchainAndOutputName()
@@ -133,7 +143,7 @@ struct PatchSetupView: View {
                     }
 
                     HStack {
-                        Toggle("Show betas and RCs", isOn: $state.showBetaReleases)
+                        Toggle("Show pre-release betas and RCs", isOn: $state.showBetaReleases)
                             .font(.callout)
                         Spacer()
                         if state.isSignedInToApple {
@@ -156,6 +166,30 @@ struct PatchSetupView: View {
                             .font(.callout)
                         }
                     }
+
+                    if let rel = state.selectedRelease, rel.isPrerelease {
+                        Text(prereleaseNote(for: rel))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+
+                    if let notesURL = state.selectedRelease?.notesURL ?? state.selectedCompatibilityRule?.releaseNotesURL {
+                        HStack(spacing: 12) {
+                            Button("Xcode Release Notes") {
+                                NSWorkspace.shared.open(notesURL)
+                            }
+                            .buttonStyle(.link)
+                            .font(.caption)
+
+                            if let appleURL = state.selectedRelease?.downloadURL ?? state.selectedCompatibilityRule?.appleDownloadURL {
+                                Button("Apple Developer .xip") {
+                                    NSWorkspace.shared.open(appleURL)
+                                }
+                                .buttonStyle(.link)
+                                .font(.caption)
+                            }
+                        }
+                    }
                 } else {
                     HStack {
                         Text(state.localTargetURL?.path ?? "No file selected")
@@ -169,6 +203,11 @@ struct PatchSetupView: View {
                         }
                         .buttonStyle(.bordered)
                         .controlSize(.small)
+                    }
+                    if let rule = state.selectedCompatibilityRule, rule.isPrerelease {
+                        Text("Pre-Release Xcode: \(rule.notes ?? "Beta SDKs and Swift interfaces may change before final release.")")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                     }
                 }
             }
@@ -205,9 +244,33 @@ struct PatchSetupView: View {
                         .buttonStyle(.bordered)
                         .controlSize(.small)
                     }
-                    Text("Downloaded publicly from download.swift.org (no login required) with SHA-256 verification.")
+                    Text("Downloaded publicly from download.swift.org (no login required); verified with Apple Developer ID signature and pinned SHA-256 on Swift 6.4.x.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
+
+                    if let spec = state.selectedSwiftToolchain {
+                        HStack(spacing: 12) {
+                            Button("Direct .pkg Link") {
+                                NSWorkspace.shared.open(spec.pkgURL)
+                            }
+                            .buttonStyle(.link)
+                            .font(.caption)
+
+                            if let releaseURL = spec.releaseURL {
+                                Button("Swift \(spec.swiftVersion) Release Notes") {
+                                    NSWorkspace.shared.open(releaseURL)
+                                }
+                                .buttonStyle(.link)
+                                .font(.caption)
+                            }
+
+                            if let bytes = spec.sizeBytes {
+                                Text(AppState.formatBytes(bytes))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -259,10 +322,18 @@ struct PatchSetupView: View {
 
     private func releaseLabel(_ release: XcodeRelease) -> String {
         var parts = [release.displayTitle]
+        if release.isPrerelease { parts.append("[Pre-Release]") }
         if !release.buildNumber.isEmpty { parts.append("(\(release.buildNumber))") }
         if let ios = release.iosSDKNumber { parts.append("· iOS \(ios) SDK") }
         if let sw = release.swiftCompilerNumber { parts.append("· Swift \(sw)") }
         return parts.joined(separator: " ")
+    }
+
+    private func prereleaseNote(for release: XcodeRelease) -> String {
+        if let notes = state.selectedCompatibilityRule?.notes, !notes.isEmpty {
+            return "Pre-Release Xcode: \(notes)"
+        }
+        return "Pre-Release Xcode: beta SDKs and Swift interfaces may change before final release."
     }
 
     private func pickLocalTargetXcode() {

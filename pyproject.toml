@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "xcode-legacy-patcher"
-version = "0.1.0"
+version = "0.2.0"
 description = "SDK transplanter, hybrid x86_64 Swift toolchain builder, DDI extractor, and host OS gate patcher for legacy Macs"
 readme = "README.md"
 license = { file = "LICENSE" }
@@ -20,3 +20,6 @@ xlp = "xlp.cli:main"
 
 [tool.setuptools.packages.find]
 include = ["xlp*"]
+
+[tool.setuptools.package-data]
+xlp = ["compatibility.json"]

@@ -2,8 +2,8 @@ import Foundation
 
 enum AppConfig {
     static let bundleIdentifier = Bundle.main.bundleIdentifier ?? "org.xcodelegacypatcher.app"
-    static let appVersion = (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "0.1.0"
-    static let buildNumber = (Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String) ?? "1"
+    static let appVersion = (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "0.2.0"
+    static let buildNumber = (Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String) ?? "2"
     static let githubRepository = (Bundle.main.object(forInfoDictionaryKey: "XLPGitHubRepository") as? String) ?? ""
 
     static var issuesURL: URL? {
@@ -82,6 +82,7 @@ struct XLPManifest: Codable, Sendable, Equatable {
     let targetXcode: String?
     let targetVersion: String?
     let targetBuild: String?
+    let targetPrerelease: Bool?
     let swiftVersion: String?
     let spoofDtXcode: [String]?
     let platforms: [PlatformRecord]?
@@ -94,6 +95,7 @@ struct XLPManifest: Codable, Sendable, Equatable {
         case targetXcode = "target_xcode"
         case targetVersion = "target_version"
         case targetBuild = "target_build"
+        case targetPrerelease = "target_prerelease"
         case swiftVersion = "swift_version"
         case spoofDtXcode = "spoof_dt_xcode"
         case platforms
@@ -227,6 +229,9 @@ struct SwiftToolchainSpec: Identifiable, Codable, Sendable, Equatable, Hashable 
     let swiftVersion: String
     let displayName: String
     let pkgURL: URL
+    let releaseURL: URL?
+    let releaseDate: String?
+    let pairedXcode: String?
     let sha256: String?
     let sizeBytes: Int64?
 
@@ -234,42 +239,91 @@ struct SwiftToolchainSpec: Identifiable, Codable, Sendable, Equatable, Hashable 
         case swiftVersion = "swift_version"
         case displayName = "display_name"
         case pkgURL = "pkg_url"
+        case releaseURL = "release_url"
+        case releaseDate = "release_date"
+        case pairedXcode = "paired_xcode"
         case sha256
         case sizeBytes = "size_bytes"
     }
 }
 
-struct XcodeCompatibilityRule: Codable, Sendable, Equatable {
+struct XcodeCompatibilityRule: Identifiable, Codable, Sendable, Equatable {
+    var id: String { xcodePrefix }
     let xcodePrefix: String
+    let displayName: String?
+    let latestBuild: String?
+    let iosSDK: String?
+    let xcodeSwift: String?
     let recommendedSwift: String
+    let recommendedBaseXcode: String?
+    let architectures: [String]?
+    let prerelease: Bool?
+    let status: String?
+    let releaseNotesURL: URL?
+    let appleDownloadURL: URL?
     let notes: String?
+
+    var isPrerelease: Bool { prerelease ?? false }
+    var isFallbackRule: Bool { xcodePrefix.hasSuffix(".") }
+    var title: String { displayName ?? "Xcode \(xcodePrefix)" }
+
+    var statusLabel: String {
+        switch status {
+        case "verified": return "Verified"
+        case "prerelease_verified": return "Pre-Release Verified"
+        default: return isPrerelease ? "Pre-Release" : "Mapped"
+        }
+    }
 
     enum CodingKeys: String, CodingKey {
         case xcodePrefix = "xcode_prefix"
+        case displayName = "display_name"
+        case latestBuild = "latest_build"
+        case iosSDK = "ios_sdk"
+        case xcodeSwift = "xcode_swift"
         case recommendedSwift = "recommended_swift"
+        case recommendedBaseXcode = "recommended_base_xcode"
+        case architectures
+        case prerelease
+        case status
+        case releaseNotesURL = "release_notes_url"
+        case appleDownloadURL = "apple_download_url"
         case notes
     }
 }
 
 struct CompatibilityCatalog: Codable, Sendable, Equatable {
     let schemaVersion: Int
+    let references: [String: String]?
     let toolchains: [SwiftToolchainSpec]
     let xcodeRules: [XcodeCompatibilityRule]
 
     enum CodingKeys: String, CodingKey {
         case schemaVersion = "schema_version"
+        case references
         case toolchains
         case xcodeRules = "xcode_rules"
+    }
+
+    var explicitRules: [XcodeCompatibilityRule] {
+        xcodeRules.filter { !$0.isFallbackRule }
+    }
+
+    func toolchain(version: String) -> SwiftToolchainSpec? {
+        toolchains.first(where: { $0.swiftVersion == version })
+    }
+
+    func rule(forXcodeVersion version: String) -> XcodeCompatibilityRule? {
+        xcodeRules.first(where: { version.hasPrefix($0.xcodePrefix) })
     }
 
     func matchToolchain(forXcodeVersion version: String, swiftCompilerHint: String?) -> SwiftToolchainSpec? {
         if let hint = swiftCompilerHint, let exact = toolchains.first(where: { $0.swiftVersion == hint }) {
             return exact
         }
-        for rule in xcodeRules where version.hasPrefix(rule.xcodePrefix) {
-            if let matched = toolchains.first(where: { $0.swiftVersion == rule.recommendedSwift }) {
-                return matched
-            }
+        if let matchedRule = rule(forXcodeVersion: version),
+           let matched = toolchains.first(where: { $0.swiftVersion == matchedRule.recommendedSwift }) {
+            return matched
         }
         return toolchains.first
     }

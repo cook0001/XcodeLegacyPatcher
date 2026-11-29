@@ -47,6 +47,58 @@ final class XcodeLegacyPatcherTests: XCTestCase {
 
         let match273 = compat.matchToolchain(forXcodeVersion: "27.3", swiftCompilerHint: "6.4.4")
         XCTAssertEqual(match273?.swiftVersion, "6.4.3")
+        XCTAssertNotNil(match273?.sha256)
+        XCTAssertNotNil(match273?.releaseURL)
+        XCTAssertTrue(compat.rule(forXcodeVersion: "27.3")?.isPrerelease ?? false)
+        XCTAssertFalse(compat.rule(forXcodeVersion: "27.2")?.isPrerelease ?? true)
+        XCTAssertEqual(compat.matchToolchain(forXcodeVersion: "27.1", swiftCompilerHint: "6.4")?.swiftVersion, "6.4.1")
+        XCTAssertEqual(compat.matchToolchain(forXcodeVersion: "27.0", swiftCompilerHint: "6.4")?.swiftVersion, "6.4.0")
+        XCTAssertEqual(compat.matchToolchain(forXcodeVersion: "26.6", swiftCompilerHint: nil)?.swiftVersion, "6.3.3")
+        XCTAssertEqual(compat.matchToolchain(forXcodeVersion: "26.4.1", swiftCompilerHint: nil)?.swiftVersion, "6.3.1")
+        XCTAssertEqual(compat.matchToolchain(forXcodeVersion: "26.4", swiftCompilerHint: nil)?.swiftVersion, "6.3")
+        XCTAssertEqual(compat.matchToolchain(forXcodeVersion: "26.1.1", swiftCompilerHint: nil)?.swiftVersion, "6.2.2")
+        XCTAssertEqual(compat.matchToolchain(forXcodeVersion: "26.0", swiftCompilerHint: nil)?.swiftVersion, "6.2")
+        XCTAssertGreaterThanOrEqual(compat.toolchains.count, 13)
+        XCTAssertGreaterThanOrEqual(compat.explicitRules.count, 14)
+        for rule in compat.explicitRules {
+            XCTAssertNotNil(rule.releaseNotesURL)
+            XCTAssertNotNil(rule.appleDownloadURL)
+        }
+    }
+
+    func testSwiftPkgSignatureValidation() {
+        let validOutput = """
+        Package "swift-6.4.3-RELEASE-osx.pkg":
+           Status: signed by a developer certificate issued by Apple for distribution
+           Notarization: trusted by the Apple notary service
+           Certificate Chain:
+            1. Developer ID Installer: Swift Open Source (V9AUD2URP3)
+        """
+        XCTAssertTrue(DownloadManager.validateSwiftPkgSignatureOutput(validOutput))
+
+        let unsignedOutput = """
+        Package "fake.pkg":
+           Status: package is invalid (checksum did not verify)
+        """
+        XCTAssertFalse(DownloadManager.validateSwiftPkgSignatureOutput(unsignedOutput))
+
+        let wrongAuthorityOutput = """
+        Package "other.pkg":
+           Status: signed by a developer certificate issued by Apple for distribution
+           Certificate Chain:
+            1. Developer ID Installer: Some Random Vendor (ABC1234567)
+        """
+        XCTAssertFalse(DownloadManager.validateSwiftPkgSignatureOutput(wrongAuthorityOutput))
+    }
+
+    func testSemVerPrereleaseComparison() {
+        XCTAssertTrue(UpdateService.isNewer(candidate: "0.2.0", current: "0.2.0-beta.1"))
+        XCTAssertFalse(UpdateService.isNewer(candidate: "0.2.0-beta.1", current: "0.2.0"))
+        XCTAssertTrue(UpdateService.isNewer(candidate: "0.2.0-beta.2", current: "0.2.0-beta.1"))
+        XCTAssertTrue(UpdateService.isNewer(candidate: "0.2.0-beta.10", current: "0.2.0-beta.2"))
+        XCTAssertTrue(UpdateService.isNewer(candidate: "0.2.0-rc.1", current: "0.2.0-beta.10"))
+        XCTAssertTrue(UpdateService.isNewer(candidate: "0.2.0-beta.1", current: "0.1.0"))
+        XCTAssertFalse(UpdateService.isNewer(candidate: "0.2.0-beta.1", current: "0.2.0-beta.1"))
     }
 
     func testDiagnosticRedactorStripsSecretsAndPaths() {
@@ -165,5 +217,26 @@ final class XcodeLegacyPatcherTests: XCTestCase {
     func testPrivilegeHelperShellQuoting() {
         XCTAssertEqual(PrivilegeHelper.shellQuote("/Applications/Xcode 27.app"), "'/Applications/Xcode 27.app'")
         XCTAssertEqual(PrivilegeHelper.shellQuote("a'b"), "'a'\\''b'")
+    }
+
+    @MainActor
+    func testLocalXcodeBetaAppVersionInference() throws {
+        let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("xlp-beta-test-\(UUID().uuidString)")
+        let betaApp = tmp.appendingPathComponent("Xcode-beta.app")
+        try FileManager.default.createDirectory(at: betaApp.appendingPathComponent("Contents"), withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tmp) }
+
+        let plist = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+        <plist version="1.0"><dict><key>CFBundleShortVersionString</key><string>27.3</string></dict></plist>
+        """
+        try plist.write(to: betaApp.appendingPathComponent("Contents/Info.plist"), atomically: true, encoding: .utf8)
+
+        XCTAssertEqual(AppState.inferVersion(fromLocalTarget: betaApp), "27.3")
+        XCTAssertEqual(
+            AppState.inferVersion(fromLocalTarget: URL(fileURLWithPath: "/tmp/Xcode_27.3_beta_2.xip")),
+            "27.3_beta_2"
+        )
     }
 }

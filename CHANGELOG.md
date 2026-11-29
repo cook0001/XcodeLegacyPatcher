@@ -2,6 +2,23 @@
 
 All notable changes to XcodeLegacyPatcher (`xlp`) are documented in this file.
 
+## [0.2.0] - 2026-11-29
+
+### Added
+- **Developer ID signing and Apple notarization**:
+  - Updated `scripts/build_dmg.sh` to sign `XcodeLegacyPatcher.app` (Hardened Runtime + timestamp, no deprecated `--deep`), notarize and staple both `.app` and `.dmg` via `xcrun notarytool` (`AppSign` profile by default, plus CI API-key/Apple-ID env support), verify Gatekeeper (`spctl`), and generate `SHA256SUMS.txt` after stapling.
+  - Enabled Hardened Runtime on Release builds in `XcodeLegacyPatcher.xcodeproj` and wired optional CI Developer ID signing/notarization plus automatic GitHub Pre-release tagging (`v*-*`) in `.github/workflows/release.yml`.
+- **Full Xcode 26/27 -> Swift 6.x Compatibility Catalog with reference links**:
+  - Expanded `compatibility.json` (shared between the macOS app and Python package) to cover Xcode `27.0`–`27.3 Beta 2` (Swift `6.4.0`–`6.4.3`, all SHA-256 pinned) and Xcode `26.0`–`26.6` (Swift `6.2`–`6.3.3`, exact live `.pkg` sizes) with official Apple Release Notes, Apple Developer `.xip`, `download.swift.org` `.pkg`, and `github.com/swiftlang/swift` release tag links.
+  - Verified **Xcode 27.3 Beta 2 (`27C5035i`)** live on Intel (`Xcode 26.6` host base) with **Swift 6.4.3** across all 7 `xlp verify` checks, full SwiftUI/SwiftData `xcodebuild` iOS Release build, and `xlp device-support` DDI staging.
+  - Added `xlp catalog` CLI subcommand (`--xcode`, `--series`, `--prerelease`, `--json`), in-app **Compatibility Catalog** sheet (`CatalogSheet.swift`) with clickable links in `PatchSetupView`, and [docs/compatibility.md](docs/compatibility.md).
+  - Enforced Apple Developer ID signature verification (`pkgutil --check-signature` for `Swift Open Source`) on all downloaded Swift `.pkg` installers in `DownloadManager`.
+  - Recorded `target_prerelease` in `Contents/xlp-manifest.json` and added `[Pre-Release]` badges/notes for beta Xcode releases and local `Xcode-beta.app` version inference.
+
+### Fixed
+- Fixed SemVer pre-release version comparison in `CatalogService.compareVersions` so pre-release builds (e.g. `0.2.0-beta.1`) order before their corresponding final release (`0.2.0`).
+- Synced `PatchSetupView` selection cleanly when toggling `Show pre-release betas and RCs`.
+
 ## [0.1.0] - 2026-11-28
 
 ### Added
