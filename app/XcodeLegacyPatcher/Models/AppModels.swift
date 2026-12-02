@@ -16,6 +16,11 @@ enum AppConfig {
         return URL(string: "https://api.github.com/repos/\(githubRepository)/releases/latest")
     }
 
+    static var releasesAPIURL: URL? {
+        guard !githubRepository.isEmpty else { return nil }
+        return URL(string: "https://api.github.com/repos/\(githubRepository)/releases?per_page=20")
+    }
+
     static var remoteCompatibilityURL: URL? {
         guard !githubRepository.isEmpty else { return nil }
         return URL(string: "https://raw.githubusercontent.com/\(githubRepository)/main/app/XcodeLegacyPatcher/Resources/compatibility.json")
@@ -408,11 +413,32 @@ struct UpdateRelease: Identifiable, Sendable, Equatable {
     var id: String { tagName }
     let tagName: String
     let version: String
+    let isPrerelease: Bool
     let releaseNotes: String
     let htmlURL: URL
     let dmgAssetURL: URL?
     let dmgAssetName: String?
     let checksumAssetURL: URL?
+
+    init(
+        tagName: String,
+        version: String,
+        isPrerelease: Bool = false,
+        releaseNotes: String,
+        htmlURL: URL,
+        dmgAssetURL: URL?,
+        dmgAssetName: String?,
+        checksumAssetURL: URL?
+    ) {
+        self.tagName = tagName
+        self.version = version
+        self.isPrerelease = isPrerelease
+        self.releaseNotes = releaseNotes
+        self.htmlURL = htmlURL
+        self.dmgAssetURL = dmgAssetURL
+        self.dmgAssetName = dmgAssetName
+        self.checksumAssetURL = checksumAssetURL
+    }
 }
 
 enum ErrorRecoveryAction: Sendable, Equatable {

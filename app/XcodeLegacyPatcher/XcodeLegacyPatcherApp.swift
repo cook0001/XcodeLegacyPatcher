@@ -24,6 +24,12 @@ struct XcodeLegacyPatcherApp: App {
                     .onChange(of: autoCheckUpdates) { _, newValue in
                         UpdateService.shared.autoCheckEnabled = newValue
                     }
+                Toggle("Include Pre-Releases", isOn: Binding(
+                    get: { state.includePrereleaseUpdates },
+                    set: { newValue in
+                        Task { await state.setIncludePrereleaseUpdates(newValue) }
+                    }
+                ))
             }
             CommandGroup(replacing: .help) {
                 Button("Compatibility Catalog...") {
@@ -86,11 +92,9 @@ struct RootContainerView: View {
             ErrorReportSheet(state: state)
         }
         .sheet(isPresented: $state.showUpdateSheet) {
-            if let release = state.availableUpdate {
-                UpdateSheet(release: release, onDismiss: {
-                    state.showUpdateSheet = false
-                })
-            }
+            UpdateSheet(state: state, onDismiss: {
+                state.showUpdateSheet = false
+            })
         }
     }
 }

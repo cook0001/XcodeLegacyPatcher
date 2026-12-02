@@ -18,6 +18,7 @@ from .host_gate import patch_xcode_host_gate
 from .patch import build_patched_xcode
 from .sdk import ALL_PLATFORMS
 from .toolchain import overlay_hybrid_toolchain, resolve_swift_source
+from .update import check_for_update, install_update
 from .util import XLPError, resolve_xcode_source
 from .verify import audit_archive, verify_patched_xcode
 
@@ -145,6 +146,17 @@ def _build_parser() -> argparse.ArgumentParser:
     p_ver.add_argument("--expect-sdk", default=None, help="Expected SDK version string in xcodebuild -showsdks")
     p_ver.add_argument("--skip-metal", action="store_true", help="Skip iOS Metal shader compilation check")
     p_ver.add_argument("--json", action="store_true", dest="as_json")
+
+    # update
+    p_upd = sub.add_parser(
+        "update",
+        parents=[common],
+        help="Check for or install a verified xlp CLI update from GitHub Releases",
+    )
+    p_upd.add_argument("--check", action="store_true", help="Check for available updates without installing (default)")
+    p_upd.add_argument("--install", action="store_true", help="Download, SHA-256 verify, and install the latest wheel via pip")
+    p_upd.add_argument("--prerelease", action="store_true", help="Include GitHub pre-releases when checking")
+    p_upd.add_argument("--json", action="store_true", dest="as_json")
 
     return parser
 
@@ -295,6 +307,46 @@ def main(argv: list[str] | None = None) -> int:
                 return 0 if res["all_ok"] else 1
             audit_archive(args.archive, as_json=args.as_json)
             _append_log(log_file, "INFO", f"verify archive completed: {args.archive}")
+            return 0
+
+        if args.command == "update":
+            res = check_for_update(include_prereleases=args.prerelease)
+            if args.install and not args.check:
+                if res.update_available:
+                    install_res = install_update(res)
+                    if args.as_json:
+                        print(json.dumps(install_res, indent=2))
+                    else:
+                        print(
+                            f"Updated xlp from {install_res['from_version']} to {install_res['to_version']} "
+                            f"({install_res['wheel']}, sha256={install_res['sha256']})."
+                        )
+                    _append_log(log_file, "INFO", f"update installed: {install_res.get('to_version')}")
+                    return 0
+                if args.as_json:
+                    print(json.dumps({"updated": False, "current_version": res.current_version}, indent=2))
+                else:
+                    print(f"xlp {res.current_version} is already up to date.")
+                _append_log(log_file, "INFO", "update check: already up to date")
+                return 0
+
+            if args.as_json:
+                print(json.dumps(res.to_dict(), indent=2))
+            elif res.update_available and res.latest is not None:
+                channel = " (pre-release)" if res.latest.prerelease else ""
+                print(
+                    f"Update available: xlp {res.latest.version}{channel} "
+                    f"(current: {res.current_version})\n"
+                    f"  Release: {res.latest.html_url}"
+                )
+                if res.install_mode == "pip":
+                    flag = " --prerelease" if args.prerelease else ""
+                    print(f"  Install: xlp update --install{flag}")
+                elif res.install_block_reason:
+                    print(f"  Note:    {res.install_block_reason}")
+            else:
+                print(f"xlp {res.current_version} is up to date.")
+            _append_log(log_file, "INFO", f"update check completed available={res.update_available}")
             return 0
 
     except XLPError as exc:

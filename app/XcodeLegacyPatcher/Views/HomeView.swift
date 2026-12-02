@@ -8,7 +8,34 @@ struct HomeView: View {
         VStack(alignment: .leading, spacing: 18) {
             headerSection
 
-            if let banner = state.updateStatusBanner {
+            if state.showUpdateBanner, let release = state.availableUpdate {
+                HStack(spacing: 10) {
+                    Image(systemName: "arrow.down.circle")
+                        .foregroundStyle(Color.accentColor)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Update available: XcodeLegacyPatcher \(release.version)\(release.isPrerelease ? " (Pre-Release)" : "")")
+                            .font(.callout.weight(.medium))
+                        Text("Optional update — install whenever you're ready.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button("Later") {
+                        state.dismissUpdateBannerForSession()
+                    }
+                    .buttonStyle(.borderless)
+                    .font(.callout)
+                    Button("View Update") {
+                        state.showUpdateSheet = true
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color(nsColor: .separatorColor), lineWidth: 1))
+            } else if let banner = state.updateStatusBanner {
                 HStack(spacing: 8) {
                     Image(systemName: "checkmark.circle")
                         .foregroundStyle(.secondary)
@@ -269,11 +296,23 @@ struct HomeView: View {
                 .foregroundStyle(.secondary)
             }
 
-            Button("Updates") {
-                Task { await state.checkForUpdates(manual: true) }
+            if let release = state.availableUpdate {
+                Button {
+                    Task { await state.openUpdatesFromFooter() }
+                } label: {
+                    Label("Update \(release.version)", systemImage: "arrow.down.circle.fill")
+                        .foregroundStyle(Color.accentColor)
+                }
+                .buttonStyle(.borderless)
+                .font(.callout)
+            } else {
+                Button(state.isCheckingForUpdates ? "Checking..." : "Updates") {
+                    Task { await state.openUpdatesFromFooter() }
+                }
+                .buttonStyle(.borderless)
+                .font(.callout)
+                .disabled(state.isCheckingForUpdates)
             }
-            .buttonStyle(.borderless)
-            .font(.callout)
         }
     }
 }

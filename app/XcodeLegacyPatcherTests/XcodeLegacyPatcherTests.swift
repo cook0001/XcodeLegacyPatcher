@@ -239,4 +239,109 @@ final class XcodeLegacyPatcherTests: XCTestCase {
             "27.3_beta_2"
         )
     }
+
+    func testUpdateChannelSelectionAndDraftFiltering() throws {
+        let releasesJSON = """
+        [
+          {
+            "tag_name": "v0.4.0-draft",
+            "body": "Draft",
+            "html_url": "https://github.com/cook0001/XcodeLegacyPatcher/releases/tag/v0.4.0-draft",
+            "prerelease": false,
+            "draft": true,
+            "assets": []
+          },
+          {
+            "tag_name": "v0.3.0-beta.2",
+            "body": "Beta 2",
+            "html_url": "https://github.com/cook0001/XcodeLegacyPatcher/releases/tag/v0.3.0-beta.2",
+            "prerelease": true,
+            "draft": false,
+            "assets": [
+              { "name": "XcodeLegacyPatcher.dmg", "browser_download_url": "https://github.com/cook0001/XcodeLegacyPatcher/releases/download/v0.3.0-beta.2/XcodeLegacyPatcher.dmg" },
+              { "name": "SHA256SUMS.txt", "browser_download_url": "https://github.com/cook0001/XcodeLegacyPatcher/releases/download/v0.3.0-beta.2/SHA256SUMS.txt" }
+            ]
+          },
+          {
+            "tag_name": "v0.2.5",
+            "body": "Stable",
+            "html_url": "https://github.com/cook0001/XcodeLegacyPatcher/releases/tag/v0.2.5",
+            "prerelease": false,
+            "draft": false,
+            "assets": [
+              { "name": "XcodeLegacyPatcher.dmg", "browser_download_url": "https://github.com/cook0001/XcodeLegacyPatcher/releases/download/v0.2.5/XcodeLegacyPatcher.dmg" },
+              { "name": "SHA256SUMS.txt", "browser_download_url": "https://github.com/cook0001/XcodeLegacyPatcher/releases/download/v0.2.5/SHA256SUMS.txt" }
+            ]
+          },
+          {
+            "tag_name": "v0.3.0-beta.1",
+            "body": "Beta 1",
+            "html_url": "https://github.com/cook0001/XcodeLegacyPatcher/releases/tag/v0.3.0-beta.1",
+            "prerelease": true,
+            "draft": false,
+            "assets": []
+          }
+        ]
+        """.data(using: .utf8)!
+
+        let stable = try UpdateService.parseGitHubReleases(data: releasesJSON, includePrereleases: false)
+        XCTAssertEqual(stable?.version, "0.2.5")
+        XCTAssertEqual(stable?.isPrerelease, false)
+
+        let withPre = try UpdateService.parseGitHubReleases(data: releasesJSON, includePrereleases: true)
+        XCTAssertEqual(withPre?.version, "0.3.0-beta.2")
+        XCTAssertEqual(withPre?.isPrerelease, true)
+    }
+
+    func testUpdateTrustAndCompatibilityChecks() throws {
+        XCTAssertTrue(UpdateService.isTrustedGitHubDownloadURL(URL(string: "https://github.com/cook0001/XcodeLegacyPatcher/releases/download/v0.2.0/XcodeLegacyPatcher.dmg")!))
+        XCTAssertTrue(UpdateService.isTrustedGitHubDownloadURL(URL(string: "https://objects.githubusercontent.com/github-production-release-asset/123")!))
+        XCTAssertFalse(UpdateService.isTrustedGitHubDownloadURL(URL(string: "http://github.com/file.dmg")!))
+        XCTAssertFalse(UpdateService.isTrustedGitHubDownloadURL(URL(string: "https://evil-github.com/file.dmg")!))
+
+        let devID = UpdateService.parseCodeSignInfo("""
+        Identifier=org.xcodelegacypatcher.app
+        Authority=Developer ID Application: Example Dev (TEAM123456)
+        TeamIdentifier=TEAM123456
+        """)
+        XCTAssertTrue(devID.isDeveloperID)
+        XCTAssertFalse(devID.isAdHoc)
+        XCTAssertEqual(devID.teamIdentifier, "TEAM123456")
+
+        let sameTeam = CodeSignIdentity(teamIdentifier: "TEAM123456", isDeveloperID: true, isAdHoc: false, identifier: "org.xcodelegacypatcher.app")
+        let otherTeam = CodeSignIdentity(teamIdentifier: "OTHER99999", isDeveloperID: true, isAdHoc: false, identifier: "org.xcodelegacypatcher.app")
+        let adhoc = UpdateService.parseCodeSignInfo("""
+        Identifier=org.xcodelegacypatcher.app
+        Signature=adhoc
+        TeamIdentifier=not set
+        """)
+        XCTAssertTrue(adhoc.isAdHoc)
+        XCTAssertNil(adhoc.teamIdentifier)
+
+        XCTAssertNoThrow(try UpdateService.validateSigningCompatibility(current: devID, candidate: sameTeam))
+        XCTAssertThrowsError(try UpdateService.validateSigningCompatibility(current: devID, candidate: otherTeam))
+        XCTAssertThrowsError(try UpdateService.validateSigningCompatibility(current: devID, candidate: adhoc))
+        XCTAssertNoThrow(try UpdateService.validateSigningCompatibility(current: adhoc, candidate: adhoc))
+        XCTAssertNoThrow(try UpdateService.validateSigningCompatibility(current: adhoc, candidate: devID))
+
+        XCTAssertTrue(UpdateService.isMinimumOSCompatible(requiredMinOS: "14.0", hostOS: "15.2.0"))
+        XCTAssertTrue(UpdateService.isMinimumOSCompatible(requiredMinOS: "14.0", hostOS: "14.0.0"))
+        XCTAssertFalse(UpdateService.isMinimumOSCompatible(requiredMinOS: "15.0", hostOS: "14.7.1"))
+        XCTAssertTrue(UpdateService.isMinimumOSCompatible(requiredMinOS: nil, hostOS: "14.0"))
+
+        XCTAssertTrue(UpdateService.isTranslocatedOrReadOnly(
+            bundleURL: URL(fileURLWithPath: "/private/var/folders/xx/AppTranslocation/ABCD/d/XcodeLegacyPatcher.app")
+        ))
+
+        let script = UpdateService.buildAtomicInstallScript(
+            pid: 4242,
+            currentApp: URL(fileURLWithPath: "/Applications/XcodeLegacyPatcher.app"),
+            stagedApp: URL(fileURLWithPath: "/tmp/work/XcodeLegacyPatcher.app"),
+            workDir: URL(fileURLWithPath: "/tmp/work"),
+            relaunchUID: 501
+        )
+        XCTAssertTrue(script.contains(".XcodeLegacyPatcher.app.xlp-backup-4242"))
+        XCTAssertTrue(script.contains("/bin/launchctl asuser 501 /usr/bin/open -n"))
+        XCTAssertTrue(script.contains("mv \"$BACKUP\" \"$CURRENT\""))
+    }
 }

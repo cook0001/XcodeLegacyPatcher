@@ -64,6 +64,17 @@ final class AppState {
     var availableUpdate: UpdateRelease?
     var showUpdateSheet = false
     var updateStatusBanner: String?
+    var includePrereleaseUpdates: Bool = UpdateService.shared.includePrereleases
+    var updateBannerDismissedForSession = false
+    var isCheckingForUpdates = false
+
+    var hasActiveWork: Bool {
+        isRunningOperation || isVerifying || isInstallingMetal
+    }
+
+    var showUpdateBanner: Bool {
+        availableUpdate != nil && !updateBannerDismissedForSession
+    }
 
     var stockXcodes: [DetectedXcode] {
         installedXcodes.filter { !$0.isPatched }
@@ -545,13 +556,28 @@ final class AppState {
     }
 
     func checkForUpdates(manual: Bool) async {
+        guard !isCheckingForUpdates else { return }
+        isCheckingForUpdates = true
+        defer { isCheckingForUpdates = false }
+
         do {
-            if let release = try await UpdateService.shared.checkForUpdates(manual: manual) {
+            if let release = try await UpdateService.shared.checkForUpdates(
+                manual: manual,
+                includePrereleases: includePrereleaseUpdates
+            ) {
+                if availableUpdate?.tagName != release.tagName {
+                    updateBannerDismissedForSession = false
+                }
                 availableUpdate = release
-                showUpdateSheet = true
                 updateStatusBanner = nil
-            } else if manual {
-                updateStatusBanner = "XcodeLegacyPatcher \(AppConfig.appVersion) is up to date."
+                if manual {
+                    showUpdateSheet = true
+                }
+            } else {
+                availableUpdate = nil
+                if manual {
+                    updateStatusBanner = "XcodeLegacyPatcher \(AppConfig.appVersion) is up to date."
+                }
             }
         } catch let err as XLPGUIError {
             if manual { presentError(err) }
@@ -559,6 +585,35 @@ final class AppState {
             if manual {
                 presentError(.general(title: "Update Check Failed", message: error.localizedDescription, phase: "updater"))
             }
+        }
+    }
+
+    func dismissUpdateBannerForSession() {
+        updateBannerDismissedForSession = true
+    }
+
+    func skipAvailableUpdate() {
+        if let version = availableUpdate?.version {
+            UpdateService.shared.skip(version: version)
+        }
+        availableUpdate = nil
+        showUpdateSheet = false
+        updateBannerDismissedForSession = false
+    }
+
+    func openUpdatesFromFooter() async {
+        if availableUpdate != nil {
+            showUpdateSheet = true
+        } else {
+            await checkForUpdates(manual: true)
+        }
+    }
+
+    func setIncludePrereleaseUpdates(_ enabled: Bool) async {
+        includePrereleaseUpdates = enabled
+        UpdateService.shared.includePrereleases = enabled
+        if showUpdateSheet {
+            await checkForUpdates(manual: true)
         }
     }
 
