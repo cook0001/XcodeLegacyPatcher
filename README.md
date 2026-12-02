@@ -107,7 +107,7 @@ XLP_SKIP_NOTARIZE=1 ./scripts/build_dmg.sh
 XLP_SIGN_IDENTITY="-" ./scripts/build_dmg.sh
 ```
 
-In `.github/workflows/release.yml`, tags containing a pre-release suffix (such as `v0.2.0-beta.1` for Xcode beta support) are published automatically as GitHub Pre-releases. Configure `DEVELOPER_ID_CERT_P12_BASE64`, `DEVELOPER_ID_CERT_PASSWORD`, and either `APPLE_NOTARY_KEY_BASE64`/`APPLE_NOTARY_KEY_ID`/`APPLE_NOTARY_ISSUER_ID` or `APPLE_ID`/`APPLE_TEAM_ID`/`APPLE_APP_PASSWORD` repository secrets to enable Developer ID signing and notarization in CI releases.
+`.github/workflows/release.yml` runs on manual `workflow_dispatch` only (no automatic builds on tag push); tags containing a pre-release suffix (such as `v0.2.1-beta.1` for Xcode beta support) are published as GitHub Pre-releases. Configure `DEVELOPER_ID_CERT_P12_BASE64`, `DEVELOPER_ID_CERT_PASSWORD`, and either `APPLE_NOTARY_KEY_BASE64`/`APPLE_NOTARY_KEY_ID`/`APPLE_NOTARY_ISSUER_ID` or `APPLE_ID`/`APPLE_TEAM_ID`/`APPLE_APP_PASSWORD` repository secrets to enable Developer ID signing and notarization in CI releases.
 
 ## Development
 
