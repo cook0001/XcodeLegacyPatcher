@@ -2,6 +2,18 @@
 
 All notable changes to XcodeLegacyPatcher (`xlp`) are documented in this file.
 
+## [0.2.1] - 2026-12-01
+
+### Added
+- **Hardened non-forced macOS app updater (`UpdateService`, `UpdateSheet`, `HomeView`)**:
+  - Automatic daily background checks now show a dismissible inline banner on `HomeView` and a footer update indicator without auto-popping a modal sheet.
+  - Added an opt-in **Include Pre-Releases** toggle in the app menu and `UpdateSheet`, alongside `Automatically Check for Updates`, `Later`, and `Skip This Version`.
+  - Isolated update downloads in `UpdateDownloader` with a **Cancel** control and an active-operation guard blocking install/relaunch while patching, verifying, or installing Metal.
+  - Enforced HTTPS GitHub host allowlisting (`github.com`, `githubusercontent.com`, `*.githubusercontent.com`), mandatory `SHA256SUMS.txt` verification, `CFBundleIdentifier` and `LSMinimumSystemVersion` checks, `codesign --verify --deep --strict`, Developer ID Team ID pinning and Gatekeeper (`spctl`) verification when Developer ID signed, App Translocation/read-only volume DMG reveal fallback, and atomic bundle swap with rollback and privilege elevation (`launchctl asuser` relaunch).
+- **Explicit `xlp update` CLI command (`xlp/update.py`, `xlp/cli.py`)**:
+  - Added `xlp update` (`--check` default, `--install`, `--prerelease`, `--json`) with zero unsolicited network calls on other CLI subcommands.
+  - Verifies HTTPS GitHub download hosts and `SHA256SUMS.txt` before `pip install --upgrade --no-deps`, and refuses self-overwrite from `.git` checkouts or app-embedded `xlp` bundles.
+
 ## [0.2.0] - 2026-11-29
 
 ### Added

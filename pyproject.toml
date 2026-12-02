@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "xcode-legacy-patcher"
-version = "0.2.0"
+version = "0.2.1"
 description = "SDK transplanter, hybrid x86_64 Swift toolchain builder, DDI extractor, and host OS gate patcher for legacy Macs"
 readme = "README.md"
 license = { file = "LICENSE" }

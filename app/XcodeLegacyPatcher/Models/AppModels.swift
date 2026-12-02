@@ -2,8 +2,8 @@ import Foundation
 
 enum AppConfig {
     static let bundleIdentifier = Bundle.main.bundleIdentifier ?? "org.xcodelegacypatcher.app"
-    static let appVersion = (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "0.2.0"
-    static let buildNumber = (Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String) ?? "2"
+    static let appVersion = (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "0.2.1"
+    static let buildNumber = (Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String) ?? "3"
     static let githubRepository = (Bundle.main.object(forInfoDictionaryKey: "XLPGitHubRepository") as? String) ?? ""
 
     static var issuesURL: URL? {
