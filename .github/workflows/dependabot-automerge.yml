@@ -68,16 +68,16 @@ jobs:
           set -euo pipefail
           PR_NUMBER=$(gh pr list --head "$HEAD_BRANCH" --state open \
             --json number,author,labels,headRefOid \
-            --jq --arg sha "$HEAD_SHA" \
-            '[.[] | select(.headRefOid == $sha and .author.is_bot == true and .author.login == "app/dependabot" and ([.labels[].name] | index("automerge") != null))][0].number // empty')
+            | jq -r --arg sha "$HEAD_SHA" \
+              '[.[] | select(.headRefOid == $sha and .author.is_bot == true and .author.login == "app/dependabot" and ([.labels[].name] | index("automerge") != null))][0].number // empty')
 
           if [ -z "$PR_NUMBER" ]; then
             echo "No matching open Dependabot PR with automerge label for $HEAD_BRANCH ($HEAD_SHA)."
             exit 0
           fi
 
-          CHECKS_OK=$(gh api "repos/${GH_REPO}/commits/${HEAD_SHA}/check-runs" --paginate \
-            --jq '[.check_runs[] | select(.name != "Dependabot Auto-Merge" and .name != "label" and .name != "merge" and .name != "Label Non-Major Dependabot PR" and .name != "Merge Verified Dependabot PR")] | length > 0 and all(.status == "completed" and (.conclusion == "success" or .conclusion == "neutral" or .conclusion == "skipped"))')
+          CHECKS_OK=$(gh api "repos/${GH_REPO}/commits/${HEAD_SHA}/check-runs" --paginate --slurp \
+            | jq -r '[.[].check_runs[] | select(.name != "Dependabot Auto-Merge" and .name != "label" and .name != "merge" and .name != "Label Non-Major Dependabot PR" and .name != "Merge Verified Dependabot PR")] | length > 0 and all(.status == "completed" and (.conclusion == "success" or .conclusion == "neutral" or .conclusion == "skipped"))')
 
           if [ "$CHECKS_OK" != "true" ]; then
             echo "Check runs for $HEAD_SHA are not all completed successfully yet."
