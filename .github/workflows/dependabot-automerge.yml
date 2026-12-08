@@ -1,8 +1,6 @@
 name: Dependabot Auto-Merge
 
 on:
-  pull_request_target:
-    types: [opened, synchronize, reopened]
   workflow_run:
     workflows: ["CI"]
     types: [completed]
@@ -11,43 +9,6 @@ permissions:
   contents: read
 
 jobs:
-  label:
-    name: Label Non-Major Dependabot PR
-    if: github.event_name == 'pull_request_target' && github.event.pull_request.user.login == 'dependabot[bot]'
-    runs-on: ubuntu-latest
-    permissions:
-      pull-requests: write
-      issues: write
-    timeout-minutes: 5
-    steps:
-      - name: Fetch Dependabot metadata
-        id: metadata
-        uses: dependabot/fetch-metadata@v3
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Add automerge label for minor and patch updates
-        if: steps.metadata.outputs.update-type == 'version-update:semver-patch' || steps.metadata.outputs.update-type == 'version-update:semver-minor'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: |
-          gh label create automerge \
-            --description "Auto-merge non-major Dependabot updates after CI passes" \
-            --color 0e8a16 \
-            --force
-          gh pr edit "$PR_NUMBER" --add-label automerge
-
-      - name: Remove automerge label for major updates
-        if: steps.metadata.outputs.update-type == 'version-update:semver-major'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: |
-          gh pr edit "$PR_NUMBER" --remove-label automerge 2>/dev/null || true
-
   merge:
     name: Merge Verified Dependabot PR
     if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'pull_request'
@@ -58,7 +19,7 @@ jobs:
       checks: read
     timeout-minutes: 5
     steps:
-      - name: Verify checks and squash-merge Dependabot PR
+      - name: Verify non-major Dependabot PR and squash-merge
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
@@ -67,17 +28,36 @@ jobs:
         run: |
           set -euo pipefail
           PR_NUMBER=$(gh pr list --head "$HEAD_BRANCH" --state open \
-            --json number,author,labels,headRefOid \
+            --json number,author,headRefOid \
             | jq -r --arg sha "$HEAD_SHA" \
-              '[.[] | select(.headRefOid == $sha and .author.is_bot == true and .author.login == "app/dependabot" and ([.labels[].name] | index("automerge") != null))][0].number // empty')
+              '[.[] | select(.headRefOid == $sha and .author.is_bot == true and .author.login == "app/dependabot")][0].number // empty')
 
           if [ -z "$PR_NUMBER" ]; then
-            echo "No matching open Dependabot PR with automerge label for $HEAD_BRANCH ($HEAD_SHA)."
+            echo "No matching open Dependabot PR for $HEAD_BRANCH ($HEAD_SHA)."
+            exit 0
+          fi
+
+          UPDATE_OK=$(gh api "repos/${GH_REPO}/pulls/${PR_NUMBER}/commits" --paginate --slurp \
+            | jq -r '
+              [.[][]] as $commits |
+              ($commits | length > 0) and
+              ($commits | all(.author.login? == "dependabot[bot]")) and
+              ([ $commits[].commit.message
+                 | capture("(?m)^---\\nupdated-dependencies:\\n(?<block>[\\s\\S]*?)\\n\\.\\.\\.(?:\\n|$)")?
+                 | .block
+                 | [match("(?m)^\\s+update-type:\\s*(\\S+)"; "g") | .captures[0].string]
+               ] | flatten) as $types |
+              ($types | length > 0) and
+              ($types | all(. == "version-update:semver-patch" or . == "version-update:semver-minor"))
+            ')
+
+          if [ "$UPDATE_OK" != "true" ]; then
+            echo "PR #${PR_NUMBER} is not exclusively minor/patch Dependabot commits; skipping auto-merge."
             exit 0
           fi
 
           CHECKS_OK=$(gh api "repos/${GH_REPO}/commits/${HEAD_SHA}/check-runs" --paginate --slurp \
-            | jq -r '[.[].check_runs[] | select(.name != "Dependabot Auto-Merge" and .name != "label" and .name != "merge" and .name != "Label Non-Major Dependabot PR" and .name != "Merge Verified Dependabot PR")] | length > 0 and all(.status == "completed" and (.conclusion == "success" or .conclusion == "neutral" or .conclusion == "skipped"))')
+            | jq -r '[.[].check_runs[] | select(.name != "Dependabot Auto-Merge" and .name != "merge" and .name != "Merge Verified Dependabot PR")] | length > 0 and all(.status == "completed" and (.conclusion == "success" or .conclusion == "neutral" or .conclusion == "skipped"))')
 
           if [ "$CHECKS_OK" != "true" ]; then
             echo "Check runs for $HEAD_SHA are not all completed successfully yet."
