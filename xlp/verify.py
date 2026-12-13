@@ -74,6 +74,7 @@ def verify_patched_xcode(
     patched_xcode: Path,
     *,
     expected_sdk_prefix: str | None = None,
+    expected_sdk_prefixes: list[str] | tuple[str, ...] | None = None,
     check_metal: bool = True,
     as_json: bool = False,
 ) -> dict[str, Any]:
@@ -96,15 +97,51 @@ def verify_patched_xcode(
             all_ok = False
 
     # 1. xcodebuild -showsdks
+    expected_list: list[str] = []
+    if expected_sdk_prefix:
+        expected_list.append(expected_sdk_prefix)
+    if expected_sdk_prefixes:
+        for item in expected_sdk_prefixes:
+            if item and item not in expected_list:
+                expected_list.append(item)
+
     sdks_proc = run_cmd([str(dev_dir / "usr/bin/xcodebuild"), "-showsdks"], env=env, check=False)
     sdks_ok = sdks_proc.returncode == 0
-    if sdks_ok and expected_sdk_prefix:
-        sdks_ok = expected_sdk_prefix in sdks_proc.stdout
+    if sdks_ok and expected_list:
+        sdks_ok = all(exp in sdks_proc.stdout for exp in expected_list)
     _record(
         "xcodebuild_showsdks",
         sdks_ok,
         sdks_proc.stdout.strip() if sdks_proc.returncode == 0 else sdks_proc.stderr.strip(),
     )
+
+    # 1b. If manifest records multiple stacked SDKs, verify every stacked SDK is registered in -showsdks.
+    manifest_path = patched_xcode / "Contents/xlp-manifest.json"
+    if manifest_path.is_file() and sdks_proc.returncode == 0:
+        try:
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            manifest = {}
+        stacked_canonicals: list[str] = []
+        has_multi = False
+        for plat in manifest.get("platforms", []):
+            sdks_meta = plat.get("sdks") or []
+            if len(sdks_meta) > 1:
+                has_multi = True
+            for rec in sdks_meta:
+                canon = str(rec.get("canonical_name") or "").strip()
+                if canon:
+                    stacked_canonicals.append(canon)
+        if has_multi and stacked_canonicals:
+            missing = [c for c in stacked_canonicals if c not in sdks_proc.stdout]
+            _record(
+                "stacked_sdks_registered",
+                len(missing) == 0,
+                {
+                    "expected_count": len(stacked_canonicals),
+                    "missing": missing,
+                },
+            )
 
     # 2. Check Swift & Clang versions
     tc_bin = dev_dir / "Toolchains/XcodeDefault.xctoolchain/usr/bin"

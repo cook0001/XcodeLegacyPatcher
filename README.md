@@ -7,7 +7,9 @@ Tools for running newer Apple SDKs, toolchains, and device support on legacy Mac
 1. **Newer SDKs on Intel Macs (`xlp patch`)**:
    - Clones an installed Intel-capable Xcode (e.g. Xcode 26.5 or 26.6) using APFS kernel `clonefile(2)` copy-on-write, leaving `/Applications/Xcode.app` untouched.
    - Accepts either an extracted `Xcode.app` or a raw `.xip` archive for `--target-xcode`, and either an unpacked `.xctoolchain` or a `swift.org` `.pkg` installer for `--swift-toolchain`.
-   - Transplants SDKs and platform metadata from an `arm64`-only Xcode (e.g. Xcode 27.2) across all 10 platforms (`iPhoneOS`, `iPhoneSimulator`, `MacOSX`, `WatchOS`, `AppleTVOS`, `XROS`, `DriverKit`, and simulators).
+   - Transplants SDKs and platform metadata from an `arm64`-only Xcode (e.g. Xcode 27.2) across all matching platforms (`iPhoneOS`, `iPhoneSimulator`, `MacOSX`, `WatchOS`, `AppleTVOS`, `XROS`, `DriverKit`, and simulators), keeping base Xcode SDKs alongside target SDKs by default (`--replace-base-sdks` to opt out) and supporting multi-SDK stacking via `--extra-sdk` (additional Xcode `.app`/`.xip` bundles, standalone `.sdk` directories, or `.tar.*`/`.zip` archives) plus incremental management with `xlp sdk {list,add,remove,set-default}`.
+   - Updates `Contents/Info.plist` and `Contents/version.plist` `CFBundleShortVersionString` so `xcodebuild -version` and Xcode report the patched target version while preserving the base `ProductBuildVersion` in `Contents/version.plist` so `MetalToolchain` MobileAsset resolution stays intact (`--no-patch-bundle-version` to opt out).
+   - Optionally preserves the base Xcode's original Swift toolchain side-by-side (`--keep-base-toolchain`, selectable via `xcrun --toolchain base-<ver>`).
    - Strips unsupported `arm64e.x1-*` targets from TBD v4 stubs and `SDKSettings.{plist,json}` so Xcode 26.x's `x86_64` `ld` and `libtapi` link cleanly.
    - Overlays a compiler-only hybrid `x86_64` Swift toolchain combining an official `swift.org` universal `x86_64` Swift 6.4.x release with Xcode 26.x's Apple `x86_64` host tools and Xcode 27.x's target compatibility archives, omitting dev-toolchain `libswiftCore.dylib` so device deployment and archiving work.
    - Wraps `swift-driver`, `swift-frontend`, and the backing `clang` binary with an `execv()` shim (`native/xlp_tool_shim.c`) that strips Apple-private flags (`-emit-localized-strings`, `-emit-localized-strings-path`, `-ivfsstatcache`) while preserving `argv[0]`, so unmodified projects with target-level `SWIFT_EMIT_LOC_STRINGS = YES` build without CLI overrides.
@@ -39,7 +41,7 @@ Tools for running newer Apple SDKs, toolchains, and device support on legacy Mac
 
 ## Documentation
 
-- [Compatibility Catalog (Xcode 26/27 -> Swift 6.x)](docs/compatibility.md)
+- [Compatibility Catalog (Xcode 15–27 -> Swift 5.9–6.4.x)](docs/compatibility.md)
 - [Architecture](docs/architecture.md)
 - [Troubleshooting](docs/troubleshooting.md)
 - [Changelog](CHANGELOG.md)
@@ -60,13 +62,21 @@ xlp audit \
   --target-xcode /path/to/Xcode_27.2.xip \
   --swift-toolchain /path/to/swift-6.4.2-RELEASE-osx.pkg
 
-# 2. Build a CoW-cloned patched Xcode (non-destructive)
+# 2. Build a CoW-cloned patched Xcode (keeps base SDKs by default; stack extra SDKs with --extra-sdk)
 xlp patch \
   --base-xcode /Applications/Xcode.app \
   --target-xcode /path/to/Xcode_27.2.xip \
+  --extra-sdk /path/to/Xcode_16.4.xip \
+  --extra-sdk /path/to/MacOSX15.5.sdk.tar.xz \
   --swift-toolchain /path/to/swift-6.4.2-RELEASE-osx.pkg \
   --output /Applications/Xcode-27.2-Legacy.app \
   --spoof-xcode-metadata
+
+# 2b. Manage stacked SDKs incrementally on an existing patched Xcode
+xlp sdk list --xcode /Applications/Xcode-27.2-Legacy.app
+xlp sdk add --xcode /Applications/Xcode-27.2-Legacy.app --source /path/to/Xcode_15.4.xip
+xlp sdk set-default --xcode /Applications/Xcode-27.2-Legacy.app --version 26.5 --platforms MacOSX.platform
+xlp sdk remove --xcode /Applications/Xcode-27.2-Legacy.app --version 17.5 --platforms iPhoneOS.platform
 
 # 3. Verify the patched Xcode bundle (pass --skip-metal if MetalToolchain is not installed)
 xlp verify --xcode /Applications/Xcode-27.2-Legacy.app --expect-sdk 27.2

@@ -13,6 +13,7 @@ Combines:
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import tempfile
 from dataclasses import dataclass
@@ -91,6 +92,42 @@ class HybridToolchainResult:
     swift_version: str
     bins_overlaid: int
     target_dirs_synced: int
+
+
+def preserve_base_toolchain(
+    *,
+    base_toolchain: Path,
+    toolchains_dir: Path,
+    base_version: str,
+) -> tuple[Path, str]:
+    """APFS CoW-clone the base Xcode's original toolchain side-by-side as a selectable toolchain."""
+    if not base_toolchain.is_dir():
+        raise XLPError(f"Base toolchain directory not found: {base_toolchain}")
+    safe_ver = re.sub(r"[^A-Za-z0-9._-]", "_", base_version.strip() or "base")
+    out_dir = toolchains_dir / f"BaseXcode-{safe_ver}.xctoolchain"
+    identifier = f"org.xcodelegacypatcher.base.{safe_ver}"
+    alias = f"base-{safe_ver}"
+
+    clone_tree(base_toolchain, out_dir, overwrite=True)
+    tc_info = out_dir / "ToolchainInfo.plist"
+    if tc_info.exists():
+        remove_path(tc_info)
+    sig_dir = out_dir / "_CodeSignature"
+    if sig_dir.exists():
+        remove_path(sig_dir)
+
+    write_plist(
+        out_dir / "Info.plist",
+        {
+            "CFBundleIdentifier": identifier,
+            "CompatibilityVersion": 2,
+            "DisplayName": f"Base Xcode {base_version} Toolchain",
+            "ShortDisplayName": f"Xcode {base_version}",
+            "Version": base_version,
+            "Aliases": [alias],
+        },
+    )
+    return out_dir, identifier
 
 
 def extract_swift_pkg(pkg_path: Path, dest_dir: Path) -> Path:
@@ -341,6 +378,8 @@ def overlay_hybrid_toolchain(
 
     # 5. Configure ToolchainInfo.plist / Info.plist cleanly (compiler-only, NO dev runtime!).
     swift_ver = run_cmd([str(dst_bin / "swiftc"), "--version"]).stdout.strip().splitlines()[0]
+    ver_match = re.search(r"version\s+(\d+(?:\.\d+)+)", swift_ver)
+    parsed_ver = ver_match.group(1) if ver_match else "6.4.2"
     if standalone_identifier is not None:
         info_plist = output_toolchain / "Info.plist"
         tc_info = output_toolchain / "ToolchainInfo.plist"
@@ -350,8 +389,8 @@ def overlay_hybrid_toolchain(
             "CFBundleIdentifier": standalone_identifier,
             "CompatibilityVersion": 2,
             "DisplayName": display_name or f"XcodeLegacyPatcher ({swift_ver})",
-            "ShortDisplayName": display_name or "XcodeLegacy Swift 6.4.2",
-            "Version": "6.4.2",
+            "ShortDisplayName": display_name or f"XcodeLegacy Swift {parsed_ver}",
+            "Version": parsed_ver,
             "Aliases": ["xlp-swift"],
             # Deliberately omit SWIFT_DEVELOPMENT_TOOLCHAIN and
             # SWIFT_USE_DEVELOPMENT_TOOLCHAIN_RUNTIME so Xcode allows physical devices

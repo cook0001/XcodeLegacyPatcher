@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 struct PatchSetupView: View {
     @Bindable var state: AppState
     @State private var showAdvanced = false
+    @State private var pendingExtraRelease: XcodeRelease?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -46,6 +47,7 @@ struct PatchSetupView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     baseXcodeCard
                     targetXcodeCard
+                    additionalSDKsCard
                     swiftToolchainCard
                     outputCard
                     advancedCard
@@ -85,7 +87,8 @@ struct PatchSetupView: View {
     }
 
     private var primaryStartLabel: String {
-        if state.sourceMode == .catalog && !state.isSignedInToApple {
+        let needsAppleAuth = (state.sourceMode == .catalog || state.extraSDKSources.contains(where: \.requiresAppleAuth))
+        if needsAppleAuth && !state.isSignedInToApple {
             return "Sign In to Apple & Patch"
         }
         return "Start XcodeLegacyPatch"
@@ -214,6 +217,86 @@ struct PatchSetupView: View {
         }
     }
 
+    private var additionalSDKsCard: some View {
+        sectionCard(title: "Additional SDKs (Multi-SDK Stack)") {
+            VStack(alignment: .leading, spacing: 10) {
+                Toggle("Keep base Xcode's existing SDKs alongside target SDKs", isOn: $state.keepBaseSDKs)
+                    .font(.callout)
+
+                Text("Stack additional Xcode releases (.xip / .app) or standalone .sdk bundles and archives (.tar.*, .zip) into the same patched Xcode.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
+                if !state.extraSDKSources.isEmpty {
+                    VStack(spacing: 0) {
+                        ForEach(Array(state.extraSDKSources.enumerated()), id: \.element.id) { idx, item in
+                            HStack(spacing: 8) {
+                                Image(systemName: item.requiresAppleAuth ? "arrow.down.circle" : "folder")
+                                    .foregroundStyle(.secondary)
+                                    .font(.caption)
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(item.displayTitle)
+                                        .font(.callout.weight(.medium))
+                                    Text(item.subtitle)
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(1)
+                                        .truncationMode(.middle)
+                                }
+                                Spacer()
+                                Button {
+                                    state.removeExtraSDKSource(item)
+                                } label: {
+                                    Image(systemName: "xmark.circle.fill")
+                                        .foregroundStyle(.secondary)
+                                }
+                                .buttonStyle(.borderless)
+                                .help("Remove extra SDK source")
+                            }
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+
+                            if idx < state.extraSDKSources.count - 1 {
+                                Divider()
+                            }
+                        }
+                    }
+                    .background(Color(nsColor: .textBackgroundColor))
+                    .clipShape(RoundedRectangle(cornerRadius: 6))
+                    .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color(nsColor: .separatorColor), lineWidth: 1))
+                }
+
+                HStack(spacing: 8) {
+                    if !state.filteredReleases.isEmpty {
+                        Picker("Extra Catalog Release", selection: $pendingExtraRelease) {
+                            Text("Select Xcode release to stack...").tag(Optional<XcodeRelease>.none)
+                            ForEach(state.filteredReleases) { rel in
+                                Text(releaseLabel(rel)).tag(Optional(rel))
+                            }
+                        }
+                        .labelsHidden()
+
+                        Button("Add Release") {
+                            if let rel = pendingExtraRelease {
+                                state.addExtraSDKSource(.catalogRelease(rel))
+                                pendingExtraRelease = nil
+                            }
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        .disabled(pendingExtraRelease == nil)
+                    }
+
+                    Button("Add Local .xip / .sdk...") {
+                        pickExtraSDKSource()
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                }
+            }
+        }
+    }
+
     private var swiftToolchainCard: some View {
         sectionCard(title: "Swift Compiler Toolchain (swift.org)") {
             VStack(alignment: .leading, spacing: 8) {
@@ -296,7 +379,9 @@ struct PatchSetupView: View {
     private var advancedCard: some View {
         DisclosureGroup("Advanced Options", isExpanded: $showAdvanced) {
             VStack(alignment: .leading, spacing: 8) {
+                Toggle("Update Xcode reported version (keeps base build for Metal Toolchain)", isOn: $state.patchBundleVersion)
                 Toggle("Stamp target DTXcode / DTXcodeBuild metadata for App Store archives", isOn: $state.spoofXcodeMetadata)
+                Toggle("Preserve base Xcode's original Swift toolchain side-by-side", isOn: $state.keepBaseToolchain)
                 Toggle("Set patched Xcode as default CLI (xcode-select)", isOn: $state.setAsDefaultXcodeSelect)
                 Toggle("Skip Metal shader verification check", isOn: $state.skipMetalVerify)
             }
@@ -350,6 +435,19 @@ struct PatchSetupView: View {
         if panel.runModal() == .OK, let url = panel.url {
             state.localTargetURL = url
             state.syncMatchedToolchainAndOutputName()
+        }
+    }
+
+    private func pickExtraSDKSource() {
+        let panel = NSOpenPanel()
+        panel.title = "Select Extra Xcode (.xip/.app) or Standalone SDK (.sdk/.tar.*/.zip)"
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = true
+        if panel.runModal() == .OK {
+            for url in panel.urls {
+                state.addExtraSDKSource(.localPath(url))
+            }
         }
     }
 

@@ -83,6 +83,7 @@ final class XLPRunner: @unchecked Sendable {
         let allOK = (obj["all_ok"] as? Bool) ?? false
         let orderedKeys = [
             "xcodebuild_showsdks",
+            "stacked_sdks_registered",
             "toolchain_versions",
             "ios_swift_macros_compile",
             "ios_arm64_link",
@@ -103,6 +104,11 @@ final class XLPRunner: @unchecked Sendable {
                 hint = detailDict["hint"] as? String
                 if let swift = detailDict["swift"] as? String {
                     summary = swift
+                } else if let expectedCount = detailDict["expected_count"] as? Int {
+                    let missing = (detailDict["missing"] as? [String]) ?? []
+                    summary = missing.isEmpty
+                        ? "All \(expectedCount) stacked SDKs registered"
+                        : "Missing \(missing.joined(separator: ", "))"
                 } else if let bytes = detailDict["metallib_bytes"] as? Int, ok {
                     summary = "Compiled default.metallib (\(bytes) bytes)"
                 } else if let stderr = detailDict["stderr"] as? String, !stderr.isEmpty {
@@ -116,11 +122,66 @@ final class XLPRunner: @unchecked Sendable {
         return VerifyReport(xcodePath: xcodePath, allOK: allOK, checks: items, rawJSON: jsonText)
     }
 
+    static func parseSDKList(from jsonText: String) throws -> [String: [InstalledSDKEntry]] {
+        guard let data = jsonText.data(using: .utf8),
+              let obj = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let plats = obj["platforms"] as? [String: Any] else {
+            throw XLPGUIError.general(
+                title: "Invalid SDK Inventory Output",
+                message: "xlp sdk list returned malformed JSON.",
+                phase: "sdk_list",
+                detail: String(jsonText.prefix(600))
+            )
+        }
+        var out: [String: [InstalledSDKEntry]] = [:]
+        for (platName, rawList) in plats {
+            guard let items = rawList as? [[String: Any]] else { continue }
+            out[platName] = items.map { item in
+                InstalledSDKEntry(
+                    platformName: platName,
+                    name: (item["name"] as? String) ?? "",
+                    version: (item["version"] as? String) ?? "",
+                    canonicalName: (item["canonical_name"] as? String) ?? "",
+                    productBuild: (item["product_build"] as? String) ?? "",
+                    isDefault: (item["is_default"] as? Bool) ?? false,
+                    source: (item["source"] as? String) ?? ""
+                )
+            }
+        }
+        return out
+    }
+
+    private final class LockedBox<T>: @unchecked Sendable {
+        private let lock = NSLock()
+        private var storage: T
+
+        init(_ value: T) {
+            self.storage = value
+        }
+
+        var value: T {
+            get {
+                lock.lock()
+                defer { lock.unlock() }
+                return storage
+            }
+            set {
+                lock.lock()
+                defer { lock.unlock() }
+                storage = newValue
+            }
+        }
+    }
+
     func runPatch(
         baseXcode: URL,
         targetXcode: URL,
         swiftToolchain: URL,
         outputXcode: URL,
+        extraSDKSources: [URL] = [],
+        keepBaseSDKs: Bool = true,
+        keepBaseToolchain: Bool = false,
+        patchBundleVersion: Bool = true,
         spoofMetadata: Bool,
         overwrite: Bool,
         onEvent: @escaping @Sendable (PatchProgressEvent) -> Void,
@@ -135,10 +196,16 @@ final class XLPRunner: @unchecked Sendable {
             "--progress-json",
             "--log-file", DiagnosticLogger.shared.sessionLogURL.path,
         ]
+        for extra in extraSDKSources {
+            args.append(contentsOf: ["--extra-sdk", extra.path])
+        }
+        if !keepBaseSDKs { args.append("--replace-base-sdks") }
+        if keepBaseToolchain { args.append("--keep-base-toolchain") }
+        if !patchBundleVersion { args.append("--no-patch-bundle-version") }
         if spoofMetadata { args.append("--spoof-xcode-metadata") }
         if overwrite { args.append("--force") }
 
-        var lastErrorEvent: PatchProgressEvent?
+        let lastErrorEvent = LockedBox<PatchProgressEvent?>(nil)
         let result = try await runXLP(
             arguments: args,
             baseXcode: baseXcode,
@@ -148,7 +215,7 @@ final class XLPRunner: @unchecked Sendable {
             onStderrLine: { line in
                 if let evt = Self.parseProgressEvent(from: line) {
                     if evt.event == "error" {
-                        lastErrorEvent = evt
+                        lastErrorEvent.value = evt
                     }
                     onEvent(evt)
                     if let msg = evt.message {
@@ -161,10 +228,126 @@ final class XLPRunner: @unchecked Sendable {
         )
 
         if result.exitCode != 0 {
-            let phase = lastErrorEvent?.phase ?? "patch"
-            let msg = lastErrorEvent?.message ?? "xlp patch exited with status \(result.exitCode)."
+            let phase = lastErrorEvent.value?.phase ?? "patch"
+            let msg = lastErrorEvent.value?.message ?? "xlp patch exited with status \(result.exitCode)."
             let detail = (result.stderrTail + "\n" + result.stdoutTail).trimmingCharacters(in: .whitespacesAndNewlines)
             throw XLPGUIError.engineFailure(phase: phase, message: msg, detail: detail)
+        }
+    }
+
+    func runSDKList(xcodePath: URL, baseXcode: URL?) async throws -> [String: [InstalledSDKEntry]] {
+        let args = [
+            "sdk", "list",
+            "--xcode", xcodePath.path,
+            "--json",
+            "--log-file", DiagnosticLogger.shared.sessionLogURL.path,
+        ]
+        let result = try await runXLP(arguments: args, baseXcode: baseXcode ?? xcodePath, onStdoutLine: nil, onStderrLine: nil)
+        guard result.exitCode == 0 else {
+            throw XLPGUIError.engineFailure(
+                phase: "sdk_list",
+                message: "Could not inspect installed SDKs (exit \(result.exitCode)).",
+                detail: result.stderrTail.isEmpty ? result.stdoutTail : result.stderrTail
+            )
+        }
+        return try Self.parseSDKList(from: result.stdoutFull.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
+    func runSDKAdd(
+        xcodePath: URL,
+        sources: [URL],
+        setDefault: Bool,
+        overwrite: Bool,
+        baseXcode: URL?,
+        onEvent: @escaping @Sendable (PatchProgressEvent) -> Void,
+        onLogLine: @escaping @Sendable (String) -> Void
+    ) async throws {
+        var args = [
+            "sdk", "add",
+            "--xcode", xcodePath.path,
+            "--progress-json",
+            "--log-file", DiagnosticLogger.shared.sessionLogURL.path,
+        ]
+        for src in sources {
+            args.append(contentsOf: ["--source", src.path])
+        }
+        if setDefault { args.append("--set-default") }
+        if overwrite { args.append("--force") }
+
+        let lastErrorEvent = LockedBox<PatchProgressEvent?>(nil)
+        let result = try await runXLP(
+            arguments: args,
+            baseXcode: baseXcode ?? xcodePath,
+            onStdoutLine: { onLogLine($0) },
+            onStderrLine: { line in
+                if let evt = Self.parseProgressEvent(from: line) {
+                    if evt.event == "error" { lastErrorEvent.value = evt }
+                    onEvent(evt)
+                    if let msg = evt.message {
+                        onLogLine("[\(evt.phase)] \(msg)")
+                    }
+                } else {
+                    onLogLine(line)
+                }
+            }
+        )
+        if result.exitCode != 0 {
+            let phase = lastErrorEvent.value?.phase ?? "sdk_add"
+            let msg = lastErrorEvent.value?.message ?? "xlp sdk add exited with status \(result.exitCode)."
+            let detail = (result.stderrTail + "\n" + result.stdoutTail).trimmingCharacters(in: .whitespacesAndNewlines)
+            throw XLPGUIError.engineFailure(phase: phase, message: msg, detail: detail)
+        }
+    }
+
+    func runSDKRemove(
+        xcodePath: URL,
+        version: String,
+        platforms: [String]? = nil,
+        baseXcode: URL?
+    ) async throws {
+        var args = [
+            "sdk", "remove",
+            "--xcode", xcodePath.path,
+            "--version", version,
+            "--log-file", DiagnosticLogger.shared.sessionLogURL.path,
+        ]
+        if let platforms, !platforms.isEmpty {
+            args.append("--platforms")
+            args.append(contentsOf: platforms)
+        }
+        let result = try await runXLP(arguments: args, baseXcode: baseXcode ?? xcodePath, onStdoutLine: nil, onStderrLine: nil)
+        if result.exitCode != 0 {
+            throw XLPGUIError.engineFailure(
+                phase: "sdk_remove",
+                message: result.stderrTail.isEmpty ? "Could not remove SDK \(version)." : result.stderrTail,
+                detail: result.stderrTail.isEmpty ? result.stdoutTail : result.stderrTail
+            )
+        }
+    }
+
+    func runSDKSetDefault(
+        xcodePath: URL,
+        version: String,
+        platforms: [String]? = nil,
+        baseXcode: URL?
+    ) async throws {
+        var args = [
+            "sdk", "set-default",
+            "--xcode", xcodePath.path,
+            "--version", version,
+            "--log-file", DiagnosticLogger.shared.sessionLogURL.path,
+        ]
+        if let platforms, !platforms.isEmpty {
+            args.append("--platforms")
+            args.append(contentsOf: platforms)
+        }
+        let result = try await runXLP(arguments: args, baseXcode: baseXcode ?? xcodePath, onStdoutLine: nil, onStderrLine: nil)
+        if result.exitCode != 0 {
+            throw XLPGUIError.engineFailure(
+                phase: "sdk_set_default",
+                message: result.stderrTail.isEmpty ? "Could not set default SDK \(version)." : result.stderrTail,
+                detail: result.stderrTail.isEmpty ? result.stdoutTail : result.stderrTail
+            )
         }
     }
 

@@ -58,8 +58,11 @@ final class XcodeLegacyPatcherTests: XCTestCase {
         XCTAssertEqual(compat.matchToolchain(forXcodeVersion: "26.4", swiftCompilerHint: nil)?.swiftVersion, "6.3")
         XCTAssertEqual(compat.matchToolchain(forXcodeVersion: "26.1.1", swiftCompilerHint: nil)?.swiftVersion, "6.2.2")
         XCTAssertEqual(compat.matchToolchain(forXcodeVersion: "26.0", swiftCompilerHint: nil)?.swiftVersion, "6.2")
-        XCTAssertGreaterThanOrEqual(compat.toolchains.count, 13)
-        XCTAssertGreaterThanOrEqual(compat.explicitRules.count, 14)
+        XCTAssertEqual(compat.matchToolchain(forXcodeVersion: "16.4", swiftCompilerHint: nil)?.swiftVersion, "6.1.2")
+        XCTAssertEqual(compat.matchToolchain(forXcodeVersion: "15.4", swiftCompilerHint: nil)?.swiftVersion, "5.10.1")
+        XCTAssertEqual(compat.matchToolchain(forXcodeVersion: "15.0.1", swiftCompilerHint: nil)?.swiftVersion, "5.9")
+        XCTAssertGreaterThanOrEqual(compat.toolchains.count, 23)
+        XCTAssertGreaterThanOrEqual(compat.explicitRules.count, 25)
         for rule in compat.explicitRules {
             XCTAssertNotNil(rule.releaseNotesURL)
             XCTAssertNotNil(rule.appleDownloadURL)
@@ -343,5 +346,97 @@ final class XcodeLegacyPatcherTests: XCTestCase {
         XCTAssertTrue(script.contains(".XcodeLegacyPatcher.app.xlp-backup-4242"))
         XCTAssertTrue(script.contains("/bin/launchctl asuser 501 /usr/bin/open -n"))
         XCTAssertTrue(script.contains("mv \"$BACKUP\" \"$CURRENT\""))
+    }
+
+    @MainActor
+    func testMultiSDKParsingManifestAndStateDeduplication() throws {
+        let sdkListJSON = """
+        {
+          "xcode": "/Applications/Xcode-27.2-Legacy.app",
+          "platforms": {
+            "iPhoneOS.platform": [
+              {
+                "name": "iPhoneOS17.5.sdk",
+                "version": "17.5",
+                "canonical_name": "iphoneos17.5",
+                "product_build": "21F77",
+                "is_default": false,
+                "source": "base"
+              },
+              {
+                "name": "iPhoneOS27.2.sdk",
+                "version": "27.2",
+                "canonical_name": "iphoneos27.2",
+                "product_build": "24B8118",
+                "is_default": true,
+                "source": "target"
+              }
+            ]
+          }
+        }
+        """
+        let inventory = try XLPRunner.parseSDKList(from: sdkListJSON)
+        XCTAssertEqual(inventory["iPhoneOS.platform"]?.count, 2)
+        XCTAssertEqual(inventory["iPhoneOS.platform"]?.first?.version, "17.5")
+        XCTAssertEqual(inventory["iPhoneOS.platform"]?.last?.isDefault, true)
+
+        let manifestJSON = """
+        {
+          "mode": "sdk-and-toolchain-patch",
+          "base_version": "15.4",
+          "base_build": "15F31d",
+          "target_version": "27.2",
+          "bundle_version_patched": true,
+          "keep_base_sdks": true,
+          "base_toolchain_identifier": "org.xcodelegacypatcher.base.15.4",
+          "extra_sources": ["Xcode 16.4 (Xcode_16.4.xip)"],
+          "platforms": [
+            {
+              "name": "iPhoneOS.platform",
+              "sdk_version": "27.2",
+              "product_build": "24B8118",
+              "minimum_sdk_version": "17.5",
+              "tbd_scanned": 100,
+              "tbd_patched": 10,
+              "tbd_entries_removed": 20,
+              "macro_adapter_installed": true,
+              "sdks": [
+                { "name": "iPhoneOS17.5.sdk", "version": "17.5", "canonical_name": "iphoneos17.5", "is_default": false, "source": "base" },
+                { "name": "iPhoneOS27.2.sdk", "version": "27.2", "canonical_name": "iphoneos27.2", "is_default": true, "source": "target" }
+              ]
+            }
+          ]
+        }
+        """.data(using: .utf8)!
+        let manifest = try JSONDecoder().decode(XLPManifest.self, from: manifestJSON)
+        XCTAssertEqual(manifest.baseVersion, "15.4")
+        XCTAssertEqual(manifest.bundleVersionPatched, true)
+        XCTAssertEqual(manifest.platforms?.first?.sdks?.count, 2)
+        XCTAssertEqual(manifest.platforms?.first?.minimumSdkVersion, "17.5")
+
+        let verifyStackedJSON = """
+        {
+          "xcode": "/Applications/Xcode-27.2-Legacy.app",
+          "all_ok": true,
+          "checks": {
+            "xcodebuild_showsdks": { "ok": true, "detail": "iOS 17.5\\niOS 27.2" },
+            "stacked_sdks_registered": { "ok": true, "detail": { "expected_count": 2, "missing": [] } }
+          }
+        }
+        """
+        let verifyReport = try XLPRunner.parseVerifyReport(
+            from: verifyStackedJSON,
+            xcodePath: URL(fileURLWithPath: "/Applications/Xcode-27.2-Legacy.app")
+        )
+        XCTAssertTrue(verifyReport.allOK)
+        XCTAssertEqual(verifyReport.checks.first(where: { $0.id == "stacked_sdks_registered" })?.summary, "All 2 stacked SDKs registered")
+
+        let state = AppState()
+        let urlA = URL(fileURLWithPath: "/tmp/MacOSX15.5.sdk")
+        state.addExtraSDKSource(.localPath(urlA))
+        state.addExtraSDKSource(.localPath(urlA))
+        XCTAssertEqual(state.extraSDKSources.count, 1)
+        state.removeExtraSDKSource(.localPath(urlA))
+        XCTAssertTrue(state.extraSDKSources.isEmpty)
     }
 }

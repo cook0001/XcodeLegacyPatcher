@@ -88,6 +88,9 @@ struct RootContainerView: View {
         .sheet(isPresented: $state.showToolsSheet) {
             ToolsSheet(state: state)
         }
+        .sheet(item: $state.sdkManagerTargetXcode) { targetXcode in
+            SDKManagerSheet(state: state, xcode: targetXcode)
+        }
         .sheet(isPresented: $state.showErrorReportSheet) {
             ErrorReportSheet(state: state)
         }

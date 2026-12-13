@@ -16,7 +16,13 @@ from .catalog import run_catalog
 from .device import format_install_instructions, stage_device_support
 from .host_gate import patch_xcode_host_gate
 from .patch import build_patched_xcode
-from .sdk import ALL_PLATFORMS
+from .sdk import (
+    ALL_PLATFORMS,
+    add_sdks_to_xcode,
+    list_all_installed_sdks,
+    remove_sdk_from_xcode,
+    set_default_sdk,
+)
 from .toolchain import overlay_hybrid_toolchain, resolve_swift_source
 from .update import check_for_update, install_update
 from .util import XLPError, resolve_xcode_source
@@ -52,8 +58,8 @@ def _build_parser() -> argparse.ArgumentParser:
         parents=[common],
         help="Show the Xcode-to-Swift compatibility catalog with official reference and download links",
     )
-    p_cat.add_argument("--xcode", default=None, help="Look up a specific Xcode version (e.g. 27.3, 27.2, 26.6)")
-    p_cat.add_argument("--series", choices=["27", "26"], default=None, help="Filter to Xcode 27.x or 26.x entries")
+    p_cat.add_argument("--xcode", default=None, help="Look up a specific Xcode version (e.g. 27.3, 27.2, 26.6, 16.4, 15.4)")
+    p_cat.add_argument("--series", choices=["27", "26", "16", "15"], default=None, help="Filter to Xcode 27.x, 26.x, 16.x, or 15.x entries")
     p_cat.add_argument("--prerelease", action="store_true", help="Show only pre-release Xcode beta entries")
     p_cat.add_argument("--json", action="store_true", dest="as_json")
 
@@ -79,9 +85,36 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Subset of .platform names to transplant (defaults to all 10 platforms)",
     )
     p_patch.add_argument(
+        "--extra-sdk",
+        action="append",
+        type=Path,
+        default=[],
+        help="Additional SDK source to stack (.app, .xip, standalone .sdk dir, or .tar.*/.zip archive); repeatable",
+    )
+    p_patch.add_argument(
+        "--replace-base-sdks",
+        action="store_true",
+        help="Replace base Xcode SDKs instead of keeping them alongside target SDKs",
+    )
+    p_patch.add_argument(
+        "--default-sdk-version",
+        default=None,
+        help="Override which installed SDK version becomes the default unversioned <Platform>.sdk symlink",
+    )
+    p_patch.add_argument(
+        "--keep-base-toolchain",
+        action="store_true",
+        help="Preserve base Xcode's original toolchain side-by-side as a selectable .xctoolchain",
+    )
+    p_patch.add_argument(
         "--spoof-xcode-metadata",
         action="store_true",
-        help="Set target DTXcode/DTXcodeBuild in platform AdditionalInfo (keeps Xcode.app Info.plist untouched)",
+        help="Set target DTXcode/DTXcodeBuild in platform AdditionalInfo and bundle metadata",
+    )
+    p_patch.add_argument(
+        "--no-patch-bundle-version",
+        action="store_true",
+        help="Keep Xcode.app Contents/Info.plist and Contents/version.plist untouched (leaves xcodebuild -version at base version)",
     )
     p_patch.add_argument(
         "--no-macro-adapter",
@@ -94,6 +127,46 @@ def _build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Emit newline-delimited JSON progress and error events on stderr",
     )
+
+    # sdk (incremental multi-SDK management)
+    p_sdk = sub.add_parser(
+        "sdk",
+        parents=[common],
+        help="List, add, remove, or switch default stacked SDKs inside a patched Xcode bundle",
+    )
+    sdk_sub = p_sdk.add_subparsers(dest="sdk_command", required=True)
+
+    p_sdk_list = sdk_sub.add_parser("list", parents=[common], help="List installed SDKs per platform")
+    p_sdk_list.add_argument("--xcode", type=Path, required=True, help="Path to Xcode .app bundle")
+    p_sdk_list.add_argument("--platforms", nargs="+", default=list(ALL_PLATFORMS))
+    p_sdk_list.add_argument("--json", action="store_true", dest="as_json")
+
+    p_sdk_add = sdk_sub.add_parser("add", parents=[common], help="Add SDKs from Xcode .app/.xip or standalone .sdk/archive")
+    p_sdk_add.add_argument("--xcode", type=Path, required=True, help="Patched Xcode .app bundle to update")
+    p_sdk_add.add_argument(
+        "--source",
+        action="append",
+        type=Path,
+        required=True,
+        help="SDK source (.app, .xip, standalone .sdk dir, folder of .sdk dirs, or .tar.*/.zip archive); repeatable",
+    )
+    p_sdk_add.add_argument("--platforms", nargs="+", default=list(ALL_PLATFORMS))
+    p_sdk_add.add_argument("--set-default", action="store_true", help="Make added SDK(s) the active default symlink")
+    p_sdk_add.add_argument("--force", action="store_true", help="Overwrite an existing SDK version if already installed")
+    p_sdk_add.add_argument("--progress-json", action="store_true", help="Emit newline-delimited JSON progress on stderr")
+    p_sdk_add.add_argument("--json", action="store_true", dest="as_json")
+
+    p_sdk_rm = sdk_sub.add_parser("remove", parents=[common], help="Remove a stacked SDK version from a patched Xcode")
+    p_sdk_rm.add_argument("--xcode", type=Path, required=True, help="Patched Xcode .app bundle to update")
+    p_sdk_rm.add_argument("--version", required=True, help="SDK version or canonical name (e.g. 26.5, iphoneos18.5)")
+    p_sdk_rm.add_argument("--platforms", nargs="+", default=list(ALL_PLATFORMS))
+    p_sdk_rm.add_argument("--json", action="store_true", dest="as_json")
+
+    p_sdk_def = sdk_sub.add_parser("set-default", parents=[common], help="Switch the default <Platform>.sdk symlink")
+    p_sdk_def.add_argument("--xcode", type=Path, required=True, help="Patched Xcode .app bundle to update")
+    p_sdk_def.add_argument("--version", required=True, help="Installed SDK version or canonical name")
+    p_sdk_def.add_argument("--platforms", nargs="+", default=list(ALL_PLATFORMS))
+    p_sdk_def.add_argument("--json", action="store_true", dest="as_json")
 
     # toolchain
     p_tc = sub.add_parser(
@@ -143,7 +216,12 @@ def _build_parser() -> argparse.ArgumentParser:
     group = p_ver.add_mutually_exclusive_group(required=True)
     group.add_argument("--xcode", type=Path, help="Patched Xcode.app bundle to test")
     group.add_argument("--archive", type=Path, help="Built .xcarchive or .app bundle to inspect")
-    p_ver.add_argument("--expect-sdk", default=None, help="Expected SDK version string in xcodebuild -showsdks")
+    p_ver.add_argument(
+        "--expect-sdk",
+        action="append",
+        default=[],
+        help="Expected SDK version/name string in xcodebuild -showsdks (repeatable)",
+    )
     p_ver.add_argument("--skip-metal", action="store_true", help="Skip iOS Metal shader compilation check")
     p_ver.add_argument("--json", action="store_true", dest="as_json")
 
@@ -211,7 +289,12 @@ def main(argv: list[str] | None = None) -> int:
                 swift_source=args.swift_toolchain,
                 output_xcode=args.output,
                 platforms=tuple(args.platforms),
+                extra_sdk_sources=tuple(args.extra_sdk),
+                keep_base_sdks=not args.replace_base_sdks,
+                default_sdk_version=args.default_sdk_version,
+                keep_base_toolchain=args.keep_base_toolchain,
                 spoof_xcode_metadata=args.spoof_xcode_metadata,
+                patch_bundle_version=not args.no_patch_bundle_version,
                 install_macro_adapter=not args.no_macro_adapter,
                 force=args.force,
                 progress_callback=_on_progress if (args.progress_json or log_file is not None) else None,
@@ -219,14 +302,23 @@ def main(argv: list[str] | None = None) -> int:
             print(
                 f"Built patched Xcode at {summary.output_xcode}\n"
                 f"  Base:      Xcode {summary.base_version}\n"
-                f"  SDKs from: Xcode {summary.target_version}\n"
+                f"  SDKs from: Xcode {summary.target_version}"
+                f"{f' (+{summary.extra_sdks_installed} extra)' if summary.extra_sdks_installed else ''}\n"
                 f"  Toolchain: {summary.toolchain.swift_version} "
                 f"({summary.toolchain.bins_overlaid} bins overlaid, "
                 f"{summary.toolchain.target_dirs_synced} target runtime dirs synced)"
             )
+            if summary.base_toolchain_identifier:
+                print(f"  Base TC:   {summary.base_toolchain_identifier} (preserved side-by-side)")
+            if summary.bundle_version_patched:
+                print(f"  BundleVer: updated CFBundleShortVersionString -> {summary.target_version} (preserved base ProductBuildVersion for Metal)")
             for p in summary.platforms:
+                sdks_list = summary.installed_sdks_by_platform.get(p.platform_name) or p.installed_sdks
+                sdk_versions = ", ".join(
+                    f"{s.version}{'*' if s.is_default else ''}" for s in sdks_list
+                ) if sdks_list else p.sdk_version
                 print(
-                    f"  Platform {p.platform_name:<26} SDK {p.sdk_version:<5} build={p.product_build:<8} "
+                    f"  Platform {p.platform_name:<26} SDKs [{sdk_versions}] build={p.product_build:<8} "
                     f"tbds={p.tbd_result.files_patched}/{p.tbd_result.files_scanned} "
                     f"macro_adapter={'yes' if p.plugin_server_installed else 'no'}"
                 )
@@ -235,6 +327,106 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  Manifest:  {summary.manifest_path}")
             _append_log(log_file, "INFO", f"patch completed: {summary.output_xcode}")
             return 0
+
+        if args.command == "sdk":
+            if args.sdk_command == "list":
+                by_plat = list_all_installed_sdks(args.xcode, platforms=tuple(args.platforms))
+                payload = {
+                    "xcode": str(args.xcode),
+                    "platforms": {
+                        pname: [s.to_dict() for s in sdks] for pname, sdks in by_plat.items()
+                    },
+                }
+                if args.as_json:
+                    print(json.dumps(payload, indent=2))
+                else:
+                    print(f"Installed SDKs in {args.xcode}:")
+                    for pname, sdks in by_plat.items():
+                        desc = ", ".join(
+                            f"{s.directory_name}{'*' if s.is_default else ''} ({s.version}"
+                            f"{f', {s.source}' if s.source else ''})"
+                            for s in sdks
+                        )
+                        print(f"  {pname:<26} {desc}")
+                _append_log(log_file, "INFO", f"sdk list completed: {args.xcode}")
+                return 0
+
+            if args.sdk_command == "add":
+                def _on_sdk_progress(event: dict[str, Any]) -> None:
+                    _append_log(log_file, "INFO", json.dumps(event))
+                    if args.progress_json:
+                        print(json.dumps(event), file=sys.stderr, flush=True)
+                    elif event.get("event") == "progress" and "message" in event:
+                        print(f"[xlp] {event['message']}", file=sys.stderr, flush=True)
+
+                op = add_sdks_to_xcode(
+                    patched_xcode=args.xcode,
+                    sources=list(args.source),
+                    platforms=tuple(args.platforms),
+                    set_default=args.set_default,
+                    overwrite=args.force,
+                    skip_existing=False,
+                    progress_callback=_on_sdk_progress if (args.progress_json or log_file is not None) else None,
+                )
+                result_payload = {
+                    "xcode": str(op.xcode_path),
+                    "installed": [
+                        {
+                            "platform": i.platform_name,
+                            "name": i.directory_name,
+                            "version": i.version,
+                            "canonical_name": i.canonical_name,
+                            "product_build": i.product_build,
+                            "source": i.source,
+                            "is_default": i.is_default,
+                            "replaced_existing": i.replaced_existing,
+                        }
+                        for i in op.installed
+                    ],
+                    "skipped": op.skipped,
+                    "manifest_path": str(op.manifest_path) if op.manifest_path else None,
+                }
+                if args.as_json:
+                    print(json.dumps(result_payload, indent=2))
+                else:
+                    print(f"Added {len(op.installed)} SDK(s) to {op.xcode_path}:")
+                    for i in op.installed:
+                        tag = " (default)" if i.is_default else ""
+                        print(f"  + {i.platform_name:<26} {i.directory_name}{tag} from {i.source}")
+                    for sk in op.skipped:
+                        print(f"  - skipped {sk.get('platform', sk.get('source', ''))}: {sk.get('reason', '')}")
+                _append_log(log_file, "INFO", f"sdk add completed: {len(op.installed)} installed")
+                return 0
+
+            if args.sdk_command == "remove":
+                removed = remove_sdk_from_xcode(
+                    patched_xcode=args.xcode,
+                    version=args.version,
+                    platforms=tuple(args.platforms),
+                )
+                if args.as_json:
+                    print(json.dumps({"xcode": str(args.xcode), "removed": [r.to_dict() for r in removed]}, indent=2))
+                else:
+                    print(f"Removed {len(removed)} SDK(s) from {args.xcode}:")
+                    for r in removed:
+                        print(f"  - {r.platform_name:<26} {r.directory_name} ({r.version})")
+                _append_log(log_file, "INFO", f"sdk remove completed: {len(removed)} removed")
+                return 0
+
+            if args.sdk_command == "set-default":
+                updated = set_default_sdk(
+                    patched_xcode=args.xcode,
+                    version=args.version,
+                    platforms=tuple(args.platforms),
+                )
+                if args.as_json:
+                    print(json.dumps({"xcode": str(args.xcode), "updated": [u.to_dict() for u in updated]}, indent=2))
+                else:
+                    print(f"Updated default SDK in {args.xcode}:")
+                    for u in updated:
+                        print(f"  * {u.platform_name:<26} -> {u.directory_name} ({u.version})")
+                _append_log(log_file, "INFO", f"sdk set-default completed: {len(updated)} platforms")
+                return 0
 
         if args.command == "toolchain":
             import tempfile
@@ -299,7 +491,7 @@ def main(argv: list[str] | None = None) -> int:
             if args.xcode:
                 res = verify_patched_xcode(
                     args.xcode,
-                    expected_sdk_prefix=args.expect_sdk,
+                    expected_sdk_prefixes=args.expect_sdk or None,
                     check_metal=not args.skip_metal,
                     as_json=args.as_json,
                 )

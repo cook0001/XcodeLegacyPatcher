@@ -2,6 +2,23 @@
 
 All notable changes to XcodeLegacyPatcher (`xlp`) are documented in this file.
 
+## [0.3.0] - 2026-12-13
+
+### Added
+- **Multi-SDK stacking and incremental `xlp sdk` management (`xlp/sdk.py`, `xlp/patch.py`, `xlp/cli.py`)**:
+  - `xlp patch` now keeps base Xcode SDKs alongside target SDKs by default via APFS CoW (`--replace-base-sdks` to opt out), normalizes platforms to versioned real `.sdk` bundles with a single canonical default symlink, lowers `Platform/Info.plist` `MinimumSDKVersion` so every stacked SDK registers cleanly in `xcodebuild -showsdks`, and supports stacking additional sources with repeatable `--extra-sdk` flags.
+  - Added `xlp sdk {list, add, remove, set-default}` supporting Xcode `.app`/`.xip` bundles (staged sequentially to bound temporary disk usage), standalone `.sdk` directories, folders of `.sdk` bundles, and `.tar.*`/`.zip` archives with path-traversal and symlink-escape validation.
+  - Preserves base runtime `SystemVersion.plist` across all stacked SDKs on runtime-gated platforms via `.xlp-base-system-version.plist`, while keeping dynamic `$(SDK_PRODUCT_BUILD_VERSION)` on `MacOSX` and `DriverKit`.
+  - Added `--keep-base-toolchain` to preserve the base Xcode's original `.xctoolchain` side-by-side (`BaseXcode-<ver>.xctoolchain`, selectable via `xcrun --toolchain base-<ver>`).
+  - Updated `xlp verify` with repeatable `--expect-sdk` and an automatic `stacked_sdks_registered` check when a manifest records multiple SDKs.
+- **Safe bundle version reporting (`patch_xcode_bundle_version`)**:
+  - `xlp patch` updates `Contents/Info.plist` and `Contents/version.plist` `CFBundleShortVersionString` to the patched target version (opt-out via `--no-patch-bundle-version`) so Xcode's Welcome window, About Xcode, and `xcodebuild -version` report the patched version, while preserving base `Contents/version.plist` `ProductBuildVersion` so `MetalToolchain` MobileAsset resolution stays intact.
+- **Expanded Xcode 15–27 compatibility catalog**:
+  - Added live-verified Xcode 15.0–16.4 and Swift 5.9–6.1.3 entries to `compatibility.json` and `docs/compatibility.md`, with `--series 15`/`16` CLI support and `15.x`/`16.x` filters in `CatalogSheet`.
+- **macOS GUI multi-SDK setup and SDK Manager (`PatchSetupView`, `SDKManagerSheet`, `HomeView`)**:
+  - Added the **Additional SDKs (Multi-SDK Stack)** section and `patchBundleVersion` / `keepBaseToolchain` advanced options to `PatchSetupView`.
+  - Added `SDKManagerSheet` (accessible via **SDKs** in `HomeView` and **Manage SDKs** in `PatchResultView`) to inspect, add (via Apple catalog download or local `.xip`/`.app`/`.sdk`/archive), switch default, and remove stacked SDKs on patched bundles.
+
 ## [0.2.1] - 2026-12-01
 
 ### Added

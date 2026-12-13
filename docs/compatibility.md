@@ -37,6 +37,31 @@ Xcode 26.x releases still ship native Universal (`x86_64` + `arm64`) `.xip` bund
 | **Xcode 26.0.1** | `17A400` | `26.0` | `6.2` | **Swift 6.2** | Mapped | [Xcode Notes](https://developer.apple.com/documentation/xcode-release-notes/xcode-26_0_1-release-notes) · [Xcode .xip](https://download.developer.apple.com/Developer_Tools/Xcode_26.0.1/Xcode_26.0.1_Universal.xip) · [Swift .pkg](https://download.swift.org/swift-6.2-release/xcode/swift-6.2-RELEASE/swift-6.2-RELEASE-osx.pkg) · [Swift Release](https://github.com/swiftlang/swift/releases/tag/swift-6.2-RELEASE) |
 | **Xcode 26.0** | `17A324` | `26.0` | `6.2` | **Swift 6.2** | Mapped | [Xcode Notes](https://developer.apple.com/documentation/xcode-release-notes/xcode-26-release-notes) · [Xcode .xip](https://download.developer.apple.com/Developer_Tools/Xcode_26/Xcode_26_Universal.xip) · [Swift .pkg](https://download.swift.org/swift-6.2-release/xcode/swift-6.2-RELEASE/swift-6.2-RELEASE-osx.pkg) · [Swift Release](https://github.com/swiftlang/swift/releases/tag/swift-6.2-RELEASE) |
 
+## Xcode 16.0–16.4 (Universal `x86_64` + `arm64`) -> Swift 6.0–6.1.2
+
+Xcode 16.x ships macOS 15.x and iOS 18.x SDKs. Use these entries as intermediate stacked SDK sources when building multi-SDK bundles (e.g., spanning Xcode 15–27) or as an experimental older macOS 15 host base.
+
+| Xcode Version | Build | iOS SDK | Xcode Swift | Recommended `swift.org` | Status | Reference Links |
+| --- | --- | --- | --- | --- | --- | --- |
+| **Xcode 16.4** | `16F6` | `18.5` | `6.1.2` | **Swift 6.1.2** | Mapped | [Xcode Notes](https://developer.apple.com/documentation/xcode-release-notes/xcode-16_4-release-notes) · [Xcode .xip](https://download.developer.apple.com/Developer_Tools/Xcode_16.4/Xcode_16.4.xip) · [Swift .pkg](https://download.swift.org/swift-6.1.2-release/xcode/swift-6.1.2-RELEASE/swift-6.1.2-RELEASE-osx.pkg) · [Swift Release](https://github.com/swiftlang/swift/releases/tag/swift-6.1.2-RELEASE) |
+| **Xcode 16.3** | `16E140` | `18.4` | `6.1` | **Swift 6.1** | Mapped | [Xcode Notes](https://developer.apple.com/documentation/xcode-release-notes/xcode-16_3-release-notes) · [Xcode .xip](https://download.developer.apple.com/Developer_Tools/Xcode_16.3/Xcode_16.3.xip) · [Swift .pkg](https://download.swift.org/swift-6.1-release/xcode/swift-6.1-RELEASE/swift-6.1-RELEASE-osx.pkg) · [Swift Release](https://github.com/swiftlang/swift/releases/tag/swift-6.1-RELEASE) |
+| **Xcode 16.2** | `16C5032a` | `18.2` | `6.0.3` | **Swift 6.0.3** | Mapped | [Xcode Notes](https://developer.apple.com/documentation/xcode-release-notes/xcode-16_2-release-notes) · [Xcode .xip](https://download.developer.apple.com/Developer_Tools/Xcode_16.2/Xcode_16.2.xip) · [Swift .pkg](https://download.swift.org/swift-6.0.3-release/xcode/swift-6.0.3-RELEASE/swift-6.0.3-RELEASE-osx.pkg) · [Swift Release](https://github.com/swiftlang/swift/releases/tag/swift-6.0.3-RELEASE) |
+| **Xcode 16.1** | `16B40` | `18.1` | `6.0.2` | **Swift 6.0.2** | Mapped | [Xcode Notes](https://developer.apple.com/documentation/xcode-release-notes/xcode-16_1-release-notes) · [Xcode .xip](https://download.developer.apple.com/Developer_Tools/Xcode_16.1/Xcode_16.1.xip) · [Swift .pkg](https://download.swift.org/swift-6.0.2-release/xcode/swift-6.0.2-RELEASE/swift-6.0.2-RELEASE-osx.pkg) · [Swift Release](https://github.com/swiftlang/swift/releases/tag/swift-6.0.2-RELEASE) |
+| **Xcode 16.0** | `16A242d` | `18.0` | `6.0` | **Swift 6.0** | Mapped | [Xcode Notes](https://developer.apple.com/documentation/xcode-release-notes/xcode-16-release-notes) · [Xcode .xip](https://download.developer.apple.com/Developer_Tools/Xcode_16/Xcode_16.xip) · [Swift .pkg](https://download.swift.org/swift-6.0-release/xcode/swift-6.0-RELEASE/swift-6.0-RELEASE-osx.pkg) · [Swift Release](https://github.com/swiftlang/swift/releases/tag/swift-6.0-RELEASE) |
+
+## Xcode 15.0–15.4 (Universal `x86_64` + `arm64`) -> Swift 5.9–5.10.1
+
+Xcode 15.x ships macOS 14.x and iOS 17.x SDKs. Use these entries as stacked legacy SDK sources or as an experimental macOS 14 base host (missing platforms such as `XROS.platform` on 15.0/15.1 and missing host macro plugin libraries are skipped safely with manifest warnings).
+
+| Xcode Version | Build | iOS SDK | Xcode Swift | Recommended `swift.org` | Status | Reference Links |
+| --- | --- | --- | --- | --- | --- | --- |
+| **Xcode 15.4** | `15F31d` | `17.5` | `5.10` | **Swift 5.10.1** | Mapped | [Xcode Notes](https://developer.apple.com/documentation/xcode-release-notes/xcode-15_4-release-notes) · [Xcode .xip](https://download.developer.apple.com/Developer_Tools/Xcode_15.4/Xcode_15.4.xip) · [Swift .pkg](https://download.swift.org/swift-5.10.1-release/xcode/swift-5.10.1-RELEASE/swift-5.10.1-RELEASE-osx.pkg) · [Swift Release](https://github.com/swiftlang/swift/releases/tag/swift-5.10.1-RELEASE) |
+| **Xcode 15.3** | `15E204a` | `17.4` | `5.10` | **Swift 5.10** | Mapped | [Xcode Notes](https://developer.apple.com/documentation/xcode-release-notes/xcode-15_3-release-notes) · [Xcode .xip](https://download.developer.apple.com/Developer_Tools/Xcode_15.3/Xcode_15.3.xip) · [Swift .pkg](https://download.swift.org/swift-5.10-release/xcode/swift-5.10-RELEASE/swift-5.10-RELEASE-osx.pkg) · [Swift Release](https://github.com/swiftlang/swift/releases/tag/swift-5.10-RELEASE) |
+| **Xcode 15.2** | `15C500b` | `17.2` | `5.9.2` | **Swift 5.9.2** | Mapped | [Xcode Notes](https://developer.apple.com/documentation/xcode-release-notes/xcode-15_2-release-notes) · [Xcode .xip](https://download.developer.apple.com/Developer_Tools/Xcode_15.2/Xcode_15.2.xip) · [Swift .pkg](https://download.swift.org/swift-5.9.2-release/xcode/swift-5.9.2-RELEASE/swift-5.9.2-RELEASE-osx.pkg) · [Swift Release](https://github.com/swiftlang/swift/releases/tag/swift-5.9.2-RELEASE) |
+| **Xcode 15.1** | `15C65` | `17.2` | `5.9.2` | **Swift 5.9.2** | Mapped | [Xcode Notes](https://developer.apple.com/documentation/xcode-release-notes/xcode-15_1-release-notes) · [Xcode .xip](https://download.developer.apple.com/Developer_Tools/Xcode_15.1/Xcode_15.1.xip) · [Swift .pkg](https://download.swift.org/swift-5.9.2-release/xcode/swift-5.9.2-RELEASE/swift-5.9.2-RELEASE-osx.pkg) · [Swift Release](https://github.com/swiftlang/swift/releases/tag/swift-5.9.2-RELEASE) |
+| **Xcode 15.0.1** | `15A507` | `17.0` | `5.9` | **Swift 5.9** | Mapped | [Xcode Notes](https://developer.apple.com/documentation/xcode-release-notes/xcode-15_0_1-release-notes) · [Xcode .xip](https://download.developer.apple.com/Developer_Tools/Xcode_15.0.1/Xcode_15.0.1.xip) · [Swift .pkg](https://download.swift.org/swift-5.9-release/xcode/swift-5.9-RELEASE/swift-5.9-RELEASE-osx.pkg) · [Swift Release](https://github.com/swiftlang/swift/releases/tag/swift-5.9-RELEASE) |
+| **Xcode 15.0** | `15A240d` | `17.0` | `5.9` | **Swift 5.9** | Mapped | [Xcode Notes](https://developer.apple.com/documentation/xcode-release-notes/xcode-15-release-notes) · [Xcode .xip](https://download.developer.apple.com/Developer_Tools/Xcode_15/Xcode_15.xip) · [Swift .pkg](https://download.swift.org/swift-5.9-release/xcode/swift-5.9-RELEASE/swift-5.9-RELEASE-osx.pkg) · [Swift Release](https://github.com/swiftlang/swift/releases/tag/swift-5.9-RELEASE) |
+
 ## Swift.org Universal `.pkg` Integrity Reference
 
 | Swift Version | Release Date | Size (Bytes) | Verification | Direct `.pkg` / Release |
@@ -54,18 +79,29 @@ Xcode 26.x releases still ship native Universal (`x86_64` + `arm64`) `.xip` bund
 | **6.2.2** | `2025-12-08` | `1726473915` | Apple Developer ID signature (`pkgutil --check-signature`) | [pkg](https://download.swift.org/swift-6.2.2-release/xcode/swift-6.2.2-RELEASE/swift-6.2.2-RELEASE-osx.pkg) · [tag](https://github.com/swiftlang/swift/releases/tag/swift-6.2.2-RELEASE) |
 | **6.2.1** | `2025-11-03` | `1726510576` | Apple Developer ID signature (`pkgutil --check-signature`) | [pkg](https://download.swift.org/swift-6.2.1-release/xcode/swift-6.2.1-RELEASE/swift-6.2.1-RELEASE-osx.pkg) · [tag](https://github.com/swiftlang/swift/releases/tag/swift-6.2.1-RELEASE) |
 | **6.2** | `2025-09-15` | `1726141935` | Apple Developer ID signature (`pkgutil --check-signature`) | [pkg](https://download.swift.org/swift-6.2-release/xcode/swift-6.2-RELEASE/swift-6.2-RELEASE-osx.pkg) · [tag](https://github.com/swiftlang/swift/releases/tag/swift-6.2-RELEASE) |
+| **6.1.3** | `2025-09-05` | `1530372506` | Apple Developer ID signature (`pkgutil --check-signature`) | [pkg](https://download.swift.org/swift-6.1.3-release/xcode/swift-6.1.3-RELEASE/swift-6.1.3-RELEASE-osx.pkg) · [tag](https://github.com/swiftlang/swift/releases/tag/swift-6.1.3-RELEASE) |
+| **6.1.2** | `2025-05-28` | `1530375397` | Apple Developer ID signature (`pkgutil --check-signature`) | [pkg](https://download.swift.org/swift-6.1.2-release/xcode/swift-6.1.2-RELEASE/swift-6.1.2-RELEASE-osx.pkg) · [tag](https://github.com/swiftlang/swift/releases/tag/swift-6.1.2-RELEASE) |
+| **6.1** | `2025-03-31` | `1533279694` | Apple Developer ID signature (`pkgutil --check-signature`) | [pkg](https://download.swift.org/swift-6.1-release/xcode/swift-6.1-RELEASE/swift-6.1-RELEASE-osx.pkg) · [tag](https://github.com/swiftlang/swift/releases/tag/swift-6.1-RELEASE) |
+| **6.0.3** | `2024-12-12` | `1423750010` | Apple Developer ID signature (`pkgutil --check-signature`) | [pkg](https://download.swift.org/swift-6.0.3-release/xcode/swift-6.0.3-RELEASE/swift-6.0.3-RELEASE-osx.pkg) · [tag](https://github.com/swiftlang/swift/releases/tag/swift-6.0.3-RELEASE) |
+| **6.0.2** | `2024-10-28` | `1421561100` | Apple Developer ID signature (`pkgutil --check-signature`) | [pkg](https://download.swift.org/swift-6.0.2-release/xcode/swift-6.0.2-RELEASE/swift-6.0.2-RELEASE-osx.pkg) · [tag](https://github.com/swiftlang/swift/releases/tag/swift-6.0.2-RELEASE) |
+| **6.0** | `2024-09-17` | `1423222560` | Apple Developer ID signature (`pkgutil --check-signature`) | [pkg](https://download.swift.org/swift-6.0-release/xcode/swift-6.0-RELEASE/swift-6.0-RELEASE-osx.pkg) · [tag](https://github.com/swiftlang/swift/releases/tag/swift-6.0-RELEASE) |
+| **5.10.1** | `2024-06-06` | `1103727209` | Apple Developer ID signature (`pkgutil --check-signature`) | [pkg](https://download.swift.org/swift-5.10.1-release/xcode/swift-5.10.1-RELEASE/swift-5.10.1-RELEASE-osx.pkg) · [tag](https://github.com/swiftlang/swift/releases/tag/swift-5.10.1-RELEASE) |
+| **5.10** | `2024-03-05` | `1103709570` | Apple Developer ID signature (`pkgutil --check-signature`) | [pkg](https://download.swift.org/swift-5.10-release/xcode/swift-5.10-RELEASE/swift-5.10-RELEASE-osx.pkg) · [tag](https://github.com/swiftlang/swift/releases/tag/swift-5.10-RELEASE) |
+| **5.9.2** | `2023-12-11` | `1081394746` | Apple Developer ID signature (`pkgutil --check-signature`) | [pkg](https://download.swift.org/swift-5.9.2-release/xcode/swift-5.9.2-RELEASE/swift-5.9.2-RELEASE-osx.pkg) · [tag](https://github.com/swiftlang/swift/releases/tag/swift-5.9.2-RELEASE) |
+| **5.9** | `2023-09-18` | `1080920738` | Apple Developer ID signature (`pkgutil --check-signature`) | [pkg](https://download.swift.org/swift-5.9-release/xcode/swift-5.9-RELEASE/swift-5.9-RELEASE-osx.pkg) · [tag](https://github.com/swiftlang/swift/releases/tag/swift-5.9-RELEASE) |
 
 ## CLI Lookup
 
 Query the catalog directly from the command line:
 
 ```bash
-# List all Xcode 27.x and 26.x pairings with reference links
+# List all Xcode 15.x–27.x pairings with reference links
 xlp catalog
 
 # Look up the recommended Swift toolchain and URLs for a specific Xcode version
 xlp catalog --xcode 27.3
-xlp catalog --xcode 27.2
+xlp catalog --xcode 16.4
 xlp catalog --series 27
+xlp catalog --series 15
 xlp catalog --json
 ```

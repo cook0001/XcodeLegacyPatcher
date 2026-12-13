@@ -86,6 +86,13 @@ def inspect_xcode_bundle(xcode_app: Path) -> dict[str, Any]:
             sdks: list[dict[str, Any]] = []
             sdks_dir = plat / "Developer/SDKs"
             if sdks_dir.is_dir():
+                prefix = plat.name.removesuffix(".platform")
+                default_link = sdks_dir / f"{prefix}.sdk"
+                default_resolved = (
+                    default_link.resolve()
+                    if (default_link.exists() or default_link.is_symlink())
+                    else None
+                )
                 for sdk in sorted(sdks_dir.glob("*.sdk")):
                     if sdk.is_symlink():
                         continue
@@ -103,6 +110,7 @@ def inspect_xcode_bundle(xcode_app: Path) -> dict[str, Any]:
                             "name": sdk.name,
                             "canonical": settings.get("CanonicalName"),
                             "version": settings.get("Version"),
+                            "is_default": default_resolved is not None and sdk.resolve() == default_resolved,
                             "archs": archs,
                             "tbd_total": tbd_total,
                             "tbd_arm64e_x1": tbd_x1,
@@ -314,11 +322,14 @@ def _print_human_report(report: dict[str, Any]) -> None:
         )
         for pname, pdata in x["platforms"].items():
             sdk_desc = ", ".join(
-                f"{s['name']}({s['version']}, archs={','.join(s['archs'])}, "
+                f"{s['name']}{'*' if s.get('is_default') else ''}({s['version']}, archs={','.join(s['archs'])}, "
                 f"tbd={s['tbd_total']}/{s['tbd_arm64e_x1']} x1)"
                 for s in pdata["sdks"]
             )
-            print(f"  {pname:<26} ver={pdata['version']} build={pdata['product_build']} | {sdk_desc}")
+            print(
+                f"  {pname:<26} ver={pdata['version']} min_sdk={pdata.get('minimum_sdk')} "
+                f"build={pdata['product_build']} | {sdk_desc}"
+            )
 
     if "swift_toolchain" in report:
         st = report["swift_toolchain"]

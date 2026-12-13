@@ -29,6 +29,10 @@ final class AppState {
     var showBetaReleases = false
     var selectedRelease: XcodeRelease?
     var localTargetURL: URL?
+    var extraSDKSources: [ExtraSDKSource] = []
+    var keepBaseSDKs = true
+    var keepBaseToolchain = false
+    var patchBundleVersion = true
     var selectedSwiftToolchain: SwiftToolchainSpec?
     var localSwiftURL: URL?
     var outputName = "Xcode-27.2-Legacy.app"
@@ -59,6 +63,7 @@ final class AppState {
     var showAppleSignInSheet = false
     var showCatalogSheet = false
     var showToolsSheet = false
+    var sdkManagerTargetXcode: DetectedXcode?
     var activeError: XLPGUIError?
     var showErrorReportSheet = false
     var availableUpdate: UpdateRelease?
@@ -208,6 +213,15 @@ final class AppState {
         }
     }
 
+    func addExtraSDKSource(_ source: ExtraSDKSource) {
+        guard !extraSDKSources.contains(where: { $0.id == source.id }) else { return }
+        extraSDKSources.append(source)
+    }
+
+    func removeExtraSDKSource(_ source: ExtraSDKSource) {
+        extraSDKSources.removeAll(where: { $0.id == source.id })
+    }
+
     func openPatchFlow() {
         syncMatchedToolchainAndOutputName()
         route = .patchSetup
@@ -234,6 +248,7 @@ final class AppState {
             return
         }
 
+        let extraNeedsAppleAuth = extraSDKSources.contains(where: \.requiresAppleAuth)
         if sourceMode == .catalog {
             guard selectedRelease?.downloadURL != nil else {
                 presentError(.general(
@@ -248,14 +263,20 @@ final class AppState {
                 showAppleSignInSheet = true
                 return
             }
-        } else if localTargetURL == nil {
-            presentError(.general(
-                title: "Select a Local Xcode File",
-                message: "Choose a local Xcode .xip archive or extracted .app bundle.",
-                phase: "preflight",
-                recovery: .none
-            ))
-            return
+        } else {
+            if localTargetURL == nil {
+                presentError(.general(
+                    title: "Select a Local Xcode File",
+                    message: "Choose a local Xcode .xip archive or extracted .app bundle.",
+                    phase: "preflight",
+                    recovery: .none
+                ))
+                return
+            }
+            if extraNeedsAppleAuth && !AppleAuthService.shared.isSignedIn {
+                showAppleSignInSheet = true
+                return
+            }
         }
 
         if localSwiftURL == nil && selectedSwiftToolchain == nil {
@@ -278,6 +299,10 @@ final class AppState {
             sourceMode: sourceMode,
             selectedRelease: selectedRelease,
             localTargetPath: localTargetURL,
+            extraSDKSources: extraSDKSources,
+            keepBaseSDKs: keepBaseSDKs,
+            keepBaseToolchain: keepBaseToolchain,
+            patchBundleVersion: patchBundleVersion,
             selectedSwiftToolchain: selectedSwiftToolchain,
             localSwiftPath: localSwiftURL,
             outputPath: resolvedOutputURL,
@@ -289,7 +314,8 @@ final class AppState {
 
         route = .patchProgress
         currentStageIndex = 1
-        totalStages = config.setAsDefaultXcodeSelect ? 5 : 4
+        let hasExtraDownloads = config.extraSDKSources.contains(where: \.requiresAppleAuth)
+        totalStages = 4 + (hasExtraDownloads ? 1 : 0) + (config.setAsDefaultXcodeSelect ? 1 : 0)
         completedPhases = []
         liveLogLines = []
         progressFraction = 0
@@ -349,8 +375,49 @@ final class AppState {
 
             try Task.checkCancellation()
 
+            // Optional stage: Acquire any additional SDK sources (Apple downloads or local files)
+            var resolvedExtraPaths: [URL] = []
+            let catalogExtras = config.extraSDKSources.filter(\.requiresAppleAuth)
+            if !config.extraSDKSources.isEmpty {
+                if !catalogExtras.isEmpty {
+                    currentStageIndex += 1
+                }
+                var dlIndex = 0
+                for extra in config.extraSDKSources {
+                    try Task.checkCancellation()
+                    switch extra {
+                    case .localPath(let url):
+                        resolvedExtraPaths.append(url)
+                    case .catalogRelease(let rel):
+                        guard let dlURL = rel.downloadURL else { continue }
+                        dlIndex += 1
+                        let baseFrac = 0.25 + (Double(dlIndex - 1) / Double(max(1, catalogExtras.count))) * 0.15
+                        let spanFrac = 0.15 / Double(max(1, catalogExtras.count))
+                        currentPhaseLabel = "Downloading Extra SDKs (\(rel.displayTitle))"
+                        currentStepDetail = dlURL.lastPathComponent
+                        progressIndeterminate = false
+                        let path = try await DownloadManager.shared.downloadFile(
+                            from: dlURL,
+                            filename: dlURL.lastPathComponent,
+                            expectedSHA256: nil,
+                            requiresAppleAuth: true,
+                            onProgress: { [weak self] prog in
+                                Task { @MainActor in
+                                    self?.progressFraction = baseFrac + prog.fractionCompleted * spanFrac
+                                    self?.currentStepDetail = Self.formatDownloadProgress(prog)
+                                }
+                            }
+                        )
+                        resolvedExtraPaths.append(path)
+                        completedPhases.append("Downloaded \(rel.displayTitle) (extra SDK)")
+                    }
+                }
+            }
+
+            try Task.checkCancellation()
+
             // Phase 2: Acquire Swift toolchain (.pkg from swift.org or local)
-            currentStageIndex = 2
+            currentStageIndex += 1
             let resolvedSwiftPath: URL
             if let localSwift = config.localSwiftPath {
                 resolvedSwiftPath = localSwift
@@ -368,7 +435,7 @@ final class AppState {
                     verifySwiftPkgSignature: true,
                     onProgress: { [weak self] prog in
                         Task { @MainActor in
-                            self?.progressFraction = 0.35 + prog.fractionCompleted * 0.25
+                            self?.progressFraction = 0.40 + prog.fractionCompleted * 0.20
                             self?.currentStepDetail = Self.formatDownloadProgress(prog)
                         }
                     }
@@ -381,7 +448,7 @@ final class AppState {
             try Task.checkCancellation()
 
             // Phase 3: Run xlp patch with live JSON progress
-            currentStageIndex = 3
+            currentStageIndex += 1
             currentPhaseLabel = "Patching Xcode"
             currentStepDetail = "Starting xlp engine..."
             progressFraction = 0.60
@@ -391,6 +458,10 @@ final class AppState {
                 targetXcode: resolvedTargetPath,
                 swiftToolchain: resolvedSwiftPath,
                 outputXcode: config.outputPath,
+                extraSDKSources: resolvedExtraPaths,
+                keepBaseSDKs: config.keepBaseSDKs,
+                keepBaseToolchain: config.keepBaseToolchain,
+                patchBundleVersion: config.patchBundleVersion,
                 spoofMetadata: config.spoofXcodeMetadata,
                 overwrite: config.overwriteExisting,
                 onEvent: { [weak self] evt in
@@ -411,6 +482,8 @@ final class AppState {
                             self.currentPhaseLabel = "Transplanting Platform SDKs"
                         } else if evt.phase == "overlay_toolchain" {
                             self.currentPhaseLabel = "Overlaying Hybrid Swift Toolchain"
+                        } else if evt.phase == "add_extra_sdk" {
+                            self.currentPhaseLabel = "Stacking Additional SDKs"
                         } else if evt.phase == "write_manifest" {
                             self.currentPhaseLabel = "Finalizing Patched Bundle"
                         }
@@ -428,7 +501,7 @@ final class AppState {
 
             // Phase 4: Optional xcode-select switch
             if config.setAsDefaultXcodeSelect {
-                currentStageIndex = 4
+                currentStageIndex += 1
                 currentPhaseLabel = "Updating Default CLI Xcode"
                 currentStepDetail = "Authorizing xcode-select -s..."
                 progressFraction = 0.91

@@ -2,8 +2,8 @@ import Foundation
 
 enum AppConfig {
     static let bundleIdentifier = Bundle.main.bundleIdentifier ?? "org.xcodelegacypatcher.app"
-    static let appVersion = (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "0.2.1"
-    static let buildNumber = (Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String) ?? "3"
+    static let appVersion = (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "0.3.0"
+    static let buildNumber = (Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String) ?? "4"
     static let githubRepository = (Bundle.main.object(forInfoDictionaryKey: "XLPGitHubRepository") as? String) ?? ""
 
     static var issuesURL: URL? {
@@ -60,23 +60,45 @@ struct HostEnvironment: Codable, Sendable, Equatable {
 }
 
 struct XLPManifest: Codable, Sendable, Equatable {
+    struct SDKRecord: Codable, Sendable, Equatable, Hashable {
+        let name: String
+        let version: String
+        let canonicalName: String?
+        let productBuild: String?
+        let isDefault: Bool?
+        let source: String?
+
+        enum CodingKeys: String, CodingKey {
+            case name
+            case version
+            case canonicalName = "canonical_name"
+            case productBuild = "product_build"
+            case isDefault = "is_default"
+            case source
+        }
+    }
+
     struct PlatformRecord: Codable, Sendable, Equatable {
         let name: String
         let sdkVersion: String
         let productBuild: String
+        let minimumSdkVersion: String?
         let tbdScanned: Int
         let tbdPatched: Int
         let tbdEntriesRemoved: Int
         let macroAdapterInstalled: Bool
+        let sdks: [SDKRecord]?
 
         enum CodingKeys: String, CodingKey {
             case name
             case sdkVersion = "sdk_version"
             case productBuild = "product_build"
+            case minimumSdkVersion = "minimum_sdk_version"
             case tbdScanned = "tbd_scanned"
             case tbdPatched = "tbd_patched"
             case tbdEntriesRemoved = "tbd_entries_removed"
             case macroAdapterInstalled = "macro_adapter_installed"
+            case sdks
         }
     }
 
@@ -84,12 +106,17 @@ struct XLPManifest: Codable, Sendable, Equatable {
     let hostArch: String?
     let baseXcode: String?
     let baseVersion: String?
+    let baseBuild: String?
     let targetXcode: String?
     let targetVersion: String?
     let targetBuild: String?
     let targetPrerelease: Bool?
     let swiftVersion: String?
     let spoofDtXcode: [String]?
+    let bundleVersionPatched: Bool?
+    let keepBaseSdks: Bool?
+    let baseToolchainIdentifier: String?
+    let extraSources: [String]?
     let platforms: [PlatformRecord]?
 
     enum CodingKeys: String, CodingKey {
@@ -97,13 +124,70 @@ struct XLPManifest: Codable, Sendable, Equatable {
         case hostArch = "host_arch"
         case baseXcode = "base_xcode"
         case baseVersion = "base_version"
+        case baseBuild = "base_build"
         case targetXcode = "target_xcode"
         case targetVersion = "target_version"
         case targetBuild = "target_build"
         case targetPrerelease = "target_prerelease"
         case swiftVersion = "swift_version"
         case spoofDtXcode = "spoof_dt_xcode"
+        case bundleVersionPatched = "bundle_version_patched"
+        case keepBaseSdks = "keep_base_sdks"
+        case baseToolchainIdentifier = "base_toolchain_identifier"
+        case extraSources = "extra_sources"
         case platforms
+    }
+}
+
+struct InstalledSDKEntry: Identifiable, Codable, Sendable, Equatable, Hashable {
+    var id: String { "\(platformName)-\(name)-\(version)" }
+    let platformName: String
+    let name: String
+    let version: String
+    let canonicalName: String
+    let productBuild: String
+    let isDefault: Bool
+    let source: String
+}
+
+enum ExtraSDKSource: Identifiable, Sendable, Equatable, Hashable {
+    case catalogRelease(XcodeRelease)
+    case localPath(URL)
+
+    var id: String {
+        switch self {
+        case .catalogRelease(let rel):
+            return "catalog:\(rel.id)"
+        case .localPath(let url):
+            return "local:\(url.path)"
+        }
+    }
+
+    var displayTitle: String {
+        switch self {
+        case .catalogRelease(let rel):
+            return rel.displayTitle
+        case .localPath(let url):
+            return url.lastPathComponent
+        }
+    }
+
+    var subtitle: String {
+        switch self {
+        case .catalogRelease(let rel):
+            var parts: [String] = []
+            if let ios = rel.iosSDKNumber { parts.append("iOS \(ios)") }
+            if let mac = rel.sdks?.macOS?.first?.number { parts.append("macOS \(mac)") }
+            if !rel.buildNumber.isEmpty { parts.append(rel.buildNumber) }
+            return parts.isEmpty ? "Apple Developer download" : parts.joined(separator: " · ")
+        case .localPath(let url):
+            return url.path
+        }
+    }
+
+    var requiresAppleAuth: Bool {
+        if case .catalogRelease = self { return true }
+        return false
     }
 }
 
@@ -114,9 +198,32 @@ struct DetectedXcode: Identifiable, Codable, Sendable, Equatable, Hashable {
     let version: String
     let build: String
     let iosSDKVersion: String?
+    let iosSDKVersions: [String]
     let architectures: [String]
     let isActiveSelect: Bool
     let manifest: XLPManifest?
+
+    init(
+        path: URL,
+        name: String,
+        version: String,
+        build: String,
+        iosSDKVersion: String?,
+        iosSDKVersions: [String] = [],
+        architectures: [String],
+        isActiveSelect: Bool,
+        manifest: XLPManifest?
+    ) {
+        self.path = path
+        self.name = name
+        self.version = version
+        self.build = build
+        self.iosSDKVersion = iosSDKVersion
+        self.iosSDKVersions = iosSDKVersions
+        self.architectures = architectures
+        self.isActiveSelect = isActiveSelect
+        self.manifest = manifest
+    }
 
     var isPatched: Bool { manifest != nil }
 
@@ -126,7 +233,8 @@ struct DetectedXcode: Identifiable, Codable, Sendable, Equatable, Hashable {
 
     var displaySummary: String {
         if let manifest, let targetVersion = manifest.targetVersion {
-            return "\(name) — Xcode \(version) + SDK \(targetVersion)"
+            let base = manifest.baseVersion ?? version
+            return "\(name) — Base \(base) + SDK \(targetVersion)"
         }
         return "\(name) — Xcode \(version) (\(build))"
     }
@@ -346,6 +454,10 @@ struct PatchConfiguration: Sendable {
     var sourceMode: TargetSourceMode
     var selectedRelease: XcodeRelease?
     var localTargetPath: URL?
+    var extraSDKSources: [ExtraSDKSource] = []
+    var keepBaseSDKs: Bool = true
+    var keepBaseToolchain: Bool = false
+    var patchBundleVersion: Bool = true
     var selectedSwiftToolchain: SwiftToolchainSpec?
     var localSwiftPath: URL?
     var outputPath: URL
@@ -387,6 +499,7 @@ struct VerifyCheckItem: Identifiable, Sendable, Equatable {
     var displayName: String {
         switch id {
         case "xcodebuild_showsdks": return "SDK Registration (xcodebuild -showsdks)"
+        case "stacked_sdks_registered": return "Stacked Multi-SDK Registration"
         case "toolchain_versions": return "Hybrid Swift & Clang Toolchain"
         case "ios_swift_macros_compile": return "iOS SwiftUI / SwiftData / Macro Compile"
         case "ios_arm64_link": return "iOS arm64 Linker & Patched TBDs"

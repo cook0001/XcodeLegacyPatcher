@@ -206,6 +206,13 @@ struct HomeView: View {
             Spacer()
 
             if xcode.isPatched {
+                Button("SDKs") {
+                    state.sdkManagerTargetXcode = xcode
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .disabled(state.hasActiveWork)
+
                 Button("Verify") {
                     Task { await state.verifyExistingBundle(xcode) }
                 }
@@ -226,8 +233,13 @@ struct HomeView: View {
 
     private func xcodeSubtitle(_ xcode: DetectedXcode) -> String {
         if let manifest = xcode.manifest, let tgt = manifest.targetVersion {
+            let base = manifest.baseVersion ?? xcode.version
             let preTag = manifest.targetPrerelease == true ? " (Pre-Release)" : ""
-            return "Base \(xcode.version) · SDK \(tgt)\(preTag) · \(xcode.path.path)"
+            if xcode.iosSDKVersions.count > 1 {
+                let sdksText = xcode.iosSDKVersions.joined(separator: ", ")
+                return "Base \(base) · iOS SDKs \(sdksText)\(preTag) · \(xcode.path.path)"
+            }
+            return "Base \(base) · SDK \(tgt)\(preTag) · \(xcode.path.path)"
         }
         let archs = xcode.architectures.joined(separator: "/")
         let sdk = xcode.iosSDKVersion.map { "iOS SDK \($0)" } ?? "Xcode \(xcode.version)"

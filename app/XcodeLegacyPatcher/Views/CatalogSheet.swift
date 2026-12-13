@@ -7,9 +7,11 @@ struct CatalogSheet: View {
 
     private enum CatalogFilter: String, CaseIterable, Identifiable {
         case all = "All"
-        case xcode27 = "Xcode 27.x"
-        case xcode26 = "Xcode 26.x"
-        case prerelease = "Pre-Release"
+        case xcode27 = "27.x"
+        case xcode26 = "26.x"
+        case xcode16 = "16.x"
+        case xcode15 = "15.x"
+        case prerelease = "Beta"
 
         var id: String { rawValue }
     }
@@ -23,6 +25,10 @@ struct CatalogSheet: View {
                 return rule.xcodePrefix.hasPrefix("27.")
             case .xcode26:
                 return rule.xcodePrefix.hasPrefix("26.")
+            case .xcode16:
+                return rule.xcodePrefix.hasPrefix("16.")
+            case .xcode15:
+                return rule.xcodePrefix.hasPrefix("15.")
             case .prerelease:
                 return rule.isPrerelease
             }

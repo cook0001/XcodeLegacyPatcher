@@ -83,6 +83,13 @@ struct PatchResultView: View {
                     }
                     .buttonStyle(.bordered)
 
+                    if let matched = state.installedXcodes.first(where: { $0.path.standardizedFileURL == url.standardizedFileURL }) {
+                        Button("Manage SDKs") {
+                            state.sdkManagerTargetXcode = matched
+                        }
+                        .buttonStyle(.bordered)
+                    }
+
                     Button("Set as Default CLI") {
                         Task { await state.switchDefaultXcodeSelect(to: url) }
                     }

@@ -63,6 +63,15 @@ class TestCompatibilityCatalog(unittest.TestCase):
             ("26.1", "6.2.1", False),
             ("26.0.1", "6.2", False),
             ("26.0", "6.2", False),
+            ("16.4", "6.1.2", False),
+            ("16.3", "6.1", False),
+            ("16.0", "6.0", False),
+            ("16.9", "6.1.2", False),
+            ("15.4", "5.10.1", False),
+            ("15.2", "5.9.2", False),
+            ("15.0.1", "5.9", False),
+            ("15.0", "5.9", False),
+            ("15.9", "5.10.1", False),
         ]
         for xcode_ver, expected_swift, expected_pre in cases:
             rule = match_xcode_rule(catalog, xcode_ver)
@@ -92,6 +101,12 @@ class TestCompatibilityCatalog(unittest.TestCase):
         self.assertIn("Xcode 27.3 Beta 2 [Pre-Release]", text)
         self.assertIn("Xcode 27.2", text)
         self.assertIn("https://download.swift.org/", text)
+
+        series15_buf = io.StringIO()
+        with redirect_stdout(series15_buf):
+            rc = cli_main(["catalog", "--series", "15"])
+        self.assertEqual(rc, 0)
+        self.assertIn("Xcode 15.4", series15_buf.getvalue())
 
     def test_docs_compatibility_covers_all_catalog_versions(self) -> None:
         catalog = load_catalog()

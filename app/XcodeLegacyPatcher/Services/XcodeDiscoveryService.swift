@@ -118,11 +118,33 @@ enum XcodeDiscoveryService {
             build = prodBuild
         }
 
-        let iosSDKPlist = appURL.appendingPathComponent("Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS.sdk/SDKSettings.plist")
+        let iosSDKsDir = appURL.appendingPathComponent("Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs", isDirectory: true)
+        let iosSDKPlist = iosSDKsDir.appendingPathComponent("iPhoneOS.sdk/SDKSettings.plist")
         var iosSDKVersion: String?
         if let sdkData = try? Data(contentsOf: iosSDKPlist),
            let sdkDict = try? PropertyListSerialization.propertyList(from: sdkData, format: nil) as? [String: Any] {
             iosSDKVersion = sdkDict["Version"] as? String
+        }
+
+        var iosSDKVersions: [String] = []
+        if let entries = try? FileManager.default.contentsOfDirectory(
+            at: iosSDKsDir,
+            includingPropertiesForKeys: [.isSymbolicLinkKey, .isDirectoryKey],
+            options: [.skipsHiddenFiles]
+        ) {
+            for entry in entries where entry.pathExtension == "sdk" {
+                let vals = try? entry.resourceValues(forKeys: [.isSymbolicLinkKey, .isDirectoryKey])
+                if vals?.isSymbolicLink == true || vals?.isDirectory != true { continue }
+                let plistURL = entry.appendingPathComponent("SDKSettings.plist")
+                if let data = try? Data(contentsOf: plistURL),
+                   let dict = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
+                   let ver = dict["Version"] as? String,
+                   !ver.isEmpty,
+                   !iosSDKVersions.contains(ver) {
+                    iosSDKVersions.append(ver)
+                }
+            }
+            iosSDKVersions.sort { CatalogService.compareVersions($0, $1) == .orderedAscending }
         }
 
         let xcodeBin = appURL.appendingPathComponent("Contents/MacOS/Xcode").path
@@ -145,6 +167,7 @@ enum XcodeDiscoveryService {
             version: version,
             build: build,
             iosSDKVersion: iosSDKVersion,
+            iosSDKVersions: iosSDKVersions,
             architectures: archs,
             isActiveSelect: isActive,
             manifest: manifest
