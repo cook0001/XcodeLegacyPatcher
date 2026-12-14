@@ -2,6 +2,11 @@
 
 All notable changes to XcodeLegacyPatcher (`xlp`) are documented in this file.
 
+## [0.3.1] - 2026-12-13
+
+### Fixed
+- Pass `filter='data'` to `tarfile.extractall` when supported during SDK archive extraction (`xlp/sdk.py`).
+
 ## [0.3.0] - 2026-12-13
 
 ### Added
