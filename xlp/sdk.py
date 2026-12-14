@@ -848,7 +848,13 @@ def _safe_extract_tar(archive: Path, dest: Path) -> None:
                     raise XLPError(f"Hardlink escapes destination in {archive.name}: {m.name} -> {m.linkname}")
             elif not (m.isdir() or m.isreg()):
                 raise XLPError(f"Unsupported special file in tar archive {archive.name}: {m.name}")
-        tf.extractall(dest, members=members)
+        try:
+            if hasattr(tarfile, "data_filter"):
+                tf.extractall(dest, members=members, filter="data")
+            else:
+                tf.extractall(dest, members=members)
+        except tarfile.TarError as exc:
+            raise XLPError(f"Failed to safely extract tar archive {archive.name}: {exc}") from exc
 
 
 def _discover_sdk_dirs_in_tree(root: Path, max_depth: int = 3) -> list[Path]:
