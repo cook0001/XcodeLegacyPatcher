@@ -133,3 +133,7 @@ xcodebuild test -project app/XcodeLegacyPatcher.xcodeproj -scheme XcodeLegacyPat
 - **iOS 27 Simulator runtime on Intel**: Apple dropped `x86_64` slices from the iOS 27 `.simruntime` disk images, and CoreSimulator runs simulator processes directly on the host Darwin kernel. `iPhoneSimulator27.2.sdk` still includes `x86_64` stubs and interfaces, so projects build, run, and test against an installed `x86_64` iOS 26.5 Simulator runtime with deployment target `<= 26.5`, while iOS 27-only APIs require a physical device.
 - **Closed-source Xcode 27 tools**: `actool`, `ibtool`, and `metal` remain from base Xcode 26.x (`x86_64`). New Apple-proprietary Swift macro plugins introduced in Xcode 27 (`libBaseBoardMacros.dylib`, `libStateReportingMacros.dylib`) are `arm64`-only and not bridged.
 - **App Store Connect enforcement**: Server-side upload rules can inspect tool stamps inside `.car`/`.nib` assets or reject older `actool`/`ibtool` versions even when `Info.plist` and `LC_BUILD_VERSION` report SDK 27.2. Verify live with `xcrun altool --validate-app` or TestFlight before release.
+
+## Support
+
+Optional support is welcome via [GitHub Sponsors](https://github.com/sponsors/cook0001) or [Ko-fi](https://ko-fi.com/patchcraft).
