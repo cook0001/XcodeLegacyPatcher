@@ -2,6 +2,11 @@
 
 All notable changes to XcodeLegacyPatcher (`xlp`) are documented in this file.
 
+## [0.3.2] - 2026-12-18
+
+### Changed
+- Route update metadata checks through `updates.patchcraft.dev` with GitHub Releases API fallback (`xlp/update.py`, `UpdateService.swift`).
+
 ## [0.3.1] - 2026-12-13
 
 ### Fixed
