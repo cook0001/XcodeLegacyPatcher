@@ -63,9 +63,11 @@ jobs:
           set -euo pipefail
           if [ -z "$DEVELOPER_ID_CERT_P12_BASE64" ] || [ -z "$DEVELOPER_ID_CERT_PASSWORD" ]; then
             echo "::warning::DEVELOPER_ID_CERT_P12_BASE64/DEVELOPER_ID_CERT_PASSWORD not configured; building ad-hoc signed DMG."
-            echo "sign_identity=-" >> "$GITHUB_OUTPUT"
-            echo "notarize=false" >> "$GITHUB_OUTPUT"
-            echo "keychain_path=" >> "$GITHUB_OUTPUT"
+            {
+              echo "sign_identity=-"
+              echo "notarize=false"
+              echo "keychain_path="
+            } >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
@@ -126,13 +128,15 @@ jobs:
           ./scripts/build_dmg.sh
           python3 -m pip install build
           python3 -m build
-          (cd dist && shasum -a 256 XcodeLegacyPatcher.dmg *.tar.gz *.whl > SHA256SUMS.txt)
+          (cd dist && shasum -a 256 -- XcodeLegacyPatcher.dmg *.tar.gz *.whl > SHA256SUMS.txt)
           cat dist/SHA256SUMS.txt
 
       - name: Clean up temporary signing keychain
         if: always() && steps.signing.outputs.keychain_path != ''
+        env:
+          KEYCHAIN_PATH: ${{ steps.signing.outputs.keychain_path }}
         run: |
-          security delete-keychain "${{ steps.signing.outputs.keychain_path }}" || true
+          security delete-keychain "$KEYCHAIN_PATH" || true
           rm -f "${RUNNER_TEMP}/developer_id.p12" "${RUNNER_TEMP}"/AuthKey_*.p8
 
       - name: Publish GitHub Release
