@@ -248,25 +248,45 @@ def check_for_update(
 ) -> UpdateCheckResult:
     install_mode, block_reason = detect_install_environment()
     if include_prereleases:
-        api_url = f"https://api.github.com/repos/{repo}/releases?per_page=20"
+        api_urls = [f"https://api.github.com/repos/{repo}/releases?per_page=20"]
     else:
-        api_url = f"https://api.github.com/repos/{repo}/releases/latest"
+        api_urls = []
+        if repo.lower() == GITHUB_REPOSITORY.lower():
+            api_urls.append("https://updates.patchcraft.dev/xlp/releases/latest")
+        api_urls.append(f"https://api.github.com/repos/{repo}/releases/latest")
 
-    try:
-        raw = _fetch_bytes(api_url, accept="application/vnd.github+json", timeout=timeout)
-    except urllib.error.HTTPError as exc:
-        if exc.code == 404:
-            return UpdateCheckResult(
-                current_version=current_version,
-                latest=None,
-                update_available=False,
-                include_prereleases=include_prereleases,
-                install_mode=install_mode,
-                install_block_reason=block_reason,
-            )
-        raise XLPError(f"GitHub returned HTTP {exc.code} while checking for updates ({api_url}).") from exc
-    except urllib.error.URLError as exc:
-        raise XLPError(f"Failed to check GitHub Releases for updates: {exc.reason}") from exc
+    raw: bytes | None = None
+    last_http_err: urllib.error.HTTPError | None = None
+    last_url_err: urllib.error.URLError | None = None
+    used_url = api_urls[-1]
+    for api_url in api_urls:
+        used_url = api_url
+        try:
+            raw = _fetch_bytes(api_url, accept="application/vnd.github+json", timeout=timeout)
+            break
+        except urllib.error.HTTPError as exc:
+            last_http_err = exc
+            if api_url != api_urls[-1]:
+                continue
+            if exc.code == 404:
+                return UpdateCheckResult(
+                    current_version=current_version,
+                    latest=None,
+                    update_available=False,
+                    include_prereleases=include_prereleases,
+                    install_mode=install_mode,
+                    install_block_reason=block_reason,
+                )
+            raise XLPError(f"GitHub returned HTTP {exc.code} while checking for updates ({used_url}).") from exc
+        except urllib.error.URLError as exc:
+            last_url_err = exc
+            if api_url != api_urls[-1]:
+                continue
+            raise XLPError(f"Failed to check GitHub Releases for updates: {exc.reason}") from exc
+    if raw is None:
+        if last_http_err is not None:
+            raise XLPError(f"GitHub returned HTTP {last_http_err.code} while checking for updates ({used_url}).") from last_http_err
+        raise XLPError(f"Failed to check GitHub Releases for updates: {last_url_err}")
 
     try:
         decoded = json.loads(raw.decode("utf-8"))

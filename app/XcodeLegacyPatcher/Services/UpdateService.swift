@@ -102,11 +102,41 @@ final class UpdateService: @unchecked Sendable {
             return nil
         }
 
-        var request = URLRequest(url: apiURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
-        request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        request.setValue("XcodeLegacyPatcher/\(AppConfig.appVersion)", forHTTPHeaderField: "User-Agent")
+        var endpoints: [URL] = []
+        if !allowPrereleases, AppConfig.githubRepository.lowercased() == "cook0001/xcodelegacypatcher",
+           let proxyURL = URL(string: "https://updates.patchcraft.dev/xlp/releases/latest") {
+            endpoints.append(proxyURL)
+        }
+        endpoints.append(apiURL)
 
-        let (data, response) = try await URLSession.shared.data(for: request)
+        var fetchedData: Data?
+        var fetchedResponse: URLResponse?
+        var lastError: Error?
+        var usedURL = apiURL
+
+        for candidate in endpoints {
+            usedURL = candidate
+            var request = URLRequest(url: candidate, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
+            request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+            request.setValue("XcodeLegacyPatcher/\(AppConfig.appVersion)", forHTTPHeaderField: "User-Agent")
+            do {
+                let (d, r) = try await URLSession.shared.data(for: request)
+                if let http = r as? HTTPURLResponse, !(200...299).contains(http.statusCode), candidate != endpoints.last {
+                    continue
+                }
+                fetchedData = d
+                fetchedResponse = r
+                break
+            } catch {
+                lastError = error
+                if candidate == endpoints.last {
+                    throw error
+                }
+            }
+        }
+        guard let data = fetchedData, let response = fetchedResponse else {
+            throw lastError ?? URLError(.cannotLoadFromNetwork)
+        }
         UserDefaults.standard.set(Date(), forKey: lastCheckDateKey)
 
         if let http = response as? HTTPURLResponse {
@@ -119,7 +149,7 @@ final class UpdateService: @unchecked Sendable {
                     title: "Update Check Failed",
                     message: "GitHub returned HTTP \(http.statusCode) while checking for updates.",
                     phase: "updater",
-                    detail: "url=\(apiURL.absoluteString) status=\(http.statusCode)",
+                    detail: "url=\(usedURL.absoluteString) status=\(http.statusCode)",
                     recovery: .retry
                 )
             }
