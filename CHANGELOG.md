@@ -2,6 +2,12 @@
 
 All notable changes to XcodeLegacyPatcher (`xlp`) are documented in this file.
 
+## [0.3.3] - 2026-12-22
+
+### Changed
+
+- Tightened header comment wording in `native/xlp_tool_shim.c`.
+
 ## [0.3.2] - 2026-12-18
 
 ### Changed

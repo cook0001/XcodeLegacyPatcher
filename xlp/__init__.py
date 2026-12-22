@@ -1,3 +1,3 @@
 """XcodeLegacyPatcher: bring newer Xcode SDKs, toolchains, and device support to legacy Macs."""
 
-__version__ = "0.3.2"
+__version__ = "0.3.3"

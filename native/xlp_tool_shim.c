@@ -1,7 +1,7 @@
 /*
  * xlp_tool_shim.c
  *
- * Lightweight zero-overhead execv() flag filter for upstream swift.org
+ * Lightweight execv() flag filter for upstream swift.org
  * compiler binaries (swift-driver, swift-frontend, clang) running inside
  * XcodeLegacyPatcher's hybrid toolchain.
  *
