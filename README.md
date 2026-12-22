@@ -34,9 +34,11 @@ Tools for running newer Apple SDKs, toolchains, and device support on legacy Mac
 
 - Base Intel-capable Xcode (tested with Xcode 26.5 and 26.6).
 - Matching Metal Toolchain installed for your base Xcode if you build projects with `.metal` shaders (or run `xlp verify` without `--skip-metal`):
+
   ```bash
   xcodebuild -downloadComponent MetalToolchain
   ```
+
 - Python 3.9+ (standard library only; no third-party Python dependencies).
 
 ## Documentation
@@ -117,7 +119,7 @@ XLP_SKIP_NOTARIZE=1 ./scripts/build_dmg.sh
 XLP_SIGN_IDENTITY="-" ./scripts/build_dmg.sh
 ```
 
-`.github/workflows/release.yml` runs on manual `workflow_dispatch` only (no automatic builds on tag push); tags containing a pre-release suffix (such as `v0.2.1-beta.1` for Xcode beta support) are published as GitHub Pre-releases. Configure `DEVELOPER_ID_CERT_P12_BASE64`, `DEVELOPER_ID_CERT_PASSWORD`, and either `APPLE_NOTARY_KEY_BASE64`/`APPLE_NOTARY_KEY_ID`/`APPLE_NOTARY_ISSUER_ID` or `APPLE_ID`/`APPLE_TEAM_ID`/`APPLE_APP_PASSWORD` repository secrets to enable Developer ID signing and notarization in CI releases.
+Signed and notarized release `.dmg` builds are published on [GitHub Releases](https://github.com/cook0001/XcodeLegacyPatcher/releases).
 
 ## Development
 
@@ -136,4 +138,4 @@ xcodebuild test -project app/XcodeLegacyPatcher.xcodeproj -scheme XcodeLegacyPat
 
 ## Support
 
-Optional support is welcome via [GitHub Sponsors](https://github.com/sponsors/cook0001) or [Ko-fi](https://ko-fi.com/patchcraft).
+If `xlp` helps keep your Intel Mac building modern SDKs, you can support the project via [GitHub Sponsors](https://github.com/sponsors/cook0001) or [Ko-fi](https://ko-fi.com/patchcraft).

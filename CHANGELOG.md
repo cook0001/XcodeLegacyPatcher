@@ -2,6 +2,12 @@
 
 All notable changes to XcodeLegacyPatcher (`xlp`) are documented in this file.
 
+## [0.3.4] - 2026-12-22
+
+### Changed
+
+- Fixed Markdown code-fence spacing in `README.md` and removed internal CI signing secret listings.
+
 ## [0.3.3] - 2026-12-22
 
 ### Changed
