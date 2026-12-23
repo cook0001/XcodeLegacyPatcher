@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: BSD-3-Clause
+# Copyright (c) 2026 Daniel Cook (cook0001). All Rights Reserved.
+
 """Unit tests for the native xlp_tool_shim Apple-private flag filter."""
 
 from __future__ import annotations

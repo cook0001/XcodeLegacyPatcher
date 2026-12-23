@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: BSD-3-Clause
+# Copyright (c) 2026 Daniel Cook (cook0001). All Rights Reserved.
+
 """Shared filesystem, plist, Mach-O, and subprocess utilities."""
 
 from __future__ import annotations

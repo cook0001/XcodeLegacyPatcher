@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: BSD-3-Clause
+# Copyright (c) 2026 Daniel Cook (cook0001). All Rights Reserved.
+
 """End-to-end verification of a patched Xcode bundle or built app/archive."""
 
 from __future__ import annotations

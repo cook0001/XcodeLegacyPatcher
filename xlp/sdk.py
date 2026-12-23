@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: BSD-3-Clause
+# Copyright (c) 2026 Daniel Cook (cook0001). All Rights Reserved.
+
 """SDK transplantation, multi-SDK stacking, platform metadata updates, and macro adapter installation."""
 
 from __future__ import annotations

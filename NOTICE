@@ -1,0 +1,19 @@
+XcodeLegacyPatcher
+Copyright (c) 2026 Daniel Cook (cook0001). All Rights Reserved.
+Official Repository: https://github.com/cook0001/XcodeLegacyPatcher
+
+LICENSE
+Licensed under the BSD 3-Clause License (see LICENSE). See DISCLAIMER.md for
+applicable third-party notices and safety/platform disclaimers.
+
+COPYRIGHT MANAGEMENT INFORMATION NOTICE (17 U.S.C. § 1202)
+All copyright notices, SPDX-License-Identifier headers, author identifiers, and
+licensing metadata in source files, binaries, and documentation constitute
+Copyright Management Information protected under 17 U.S.C. § 1202. Intentional
+removal or alteration without authorization is prohibited by federal law.
+
+TRADEMARKS & NON-AFFILIATION
+The BSD 3-Clause License covers source code only and grants no trademark rights
+in "PatchCraft", "XcodeLegacyPatcher", icons, domains (*.patchcraft.dev), or Apple/Acidanthera
+trademarks. Modified forks must rebrand and change bundle/package identifiers.
+See TRADEMARKS.md.
