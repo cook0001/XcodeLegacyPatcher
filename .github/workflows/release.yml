@@ -8,13 +8,14 @@ on:
         required: true
         type: string
 
-permissions:
-  contents: write
+permissions: {}
 
 jobs:
   release:
     name: Build and publish release
     runs-on: macos-15
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout
@@ -150,3 +151,16 @@ jobs:
             dist/*.tar.gz
             dist/*.whl
             dist/SHA256SUMS.txt
+
+  notify-site:
+    name: Notify PatchCraft Site
+    needs: [release]
+    if: github.repository_owner == 'cook0001'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/notify-patchcraft-site.yml
+    with:
+      tag: ${{ inputs.tag }}
+    secrets:
+      PATCHCRAFT_SYNC_APP_ID: ${{ secrets.PATCHCRAFT_SYNC_APP_ID }}
+      PATCHCRAFT_SYNC_APP_PRIVATE_KEY: ${{ secrets.PATCHCRAFT_SYNC_APP_PRIVATE_KEY }}
