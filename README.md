@@ -2,6 +2,8 @@
 
 Tools for running newer Apple SDKs, toolchains, and device support on legacy Macs without mutating `/Applications/Xcode.app`.
 
+Website and downloads: [xlp.patchcraft.dev](https://xlp.patchcraft.dev/)
+
 ## What it does
 
 1. **Newer SDKs on Intel Macs (`xlp patch`)**:
